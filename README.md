@@ -90,6 +90,6 @@ Blueprint/
 
 The development plan is in [docs/roadmap.md](docs/roadmap.md). It covers the specification model, deterministic engine, API and MCP integration, AI evaluation, agent workflow and—after learning the frontend stack—the visual editor.
 
-## Current focus
+## Status
 
 Get the Python foundation in place, then build and understand the specification model before adding frameworks or AI integrations. Keep the core small, testable and independent of any particular LLM provider.
