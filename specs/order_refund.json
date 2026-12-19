@@ -1,0 +1,209 @@
+{
+  "id": "order_refund",
+  "name": "Order and refund",
+  "version": "1.0.0",
+  "description": "Lifecycle of an online order from checkout to delivery, including failed payments, cancellations and refunds.",
+  "initial_state": "pending_payment",
+  "states": [
+    {
+      "id": "pending_payment",
+      "name": "Pending payment",
+      "description": "The order is placed and waits for the payment provider."
+    },
+    {
+      "id": "payment_failed",
+      "name": "Payment failed",
+      "description": "The payment was declined. The customer can retry a limited number of times."
+    },
+    {
+      "id": "paid",
+      "name": "Paid",
+      "description": "The payment is captured and the warehouse can prepare the parcel."
+    },
+    {
+      "id": "shipped",
+      "name": "Shipped",
+      "description": "The parcel is with the carrier."
+    },
+    {
+      "id": "delivered",
+      "name": "Delivered",
+      "description": "The customer has the parcel and the 30-day return window is open."
+    },
+    {
+      "id": "refund_requested",
+      "name": "Refund requested",
+      "description": "The customer asked for a refund and support is reviewing it."
+    },
+    {
+      "id": "refunded",
+      "name": "Refunded",
+      "description": "The money has been returned to the customer.",
+      "terminal": true
+    },
+    {
+      "id": "completed",
+      "name": "Completed",
+      "description": "The order is closed without a refund.",
+      "terminal": true
+    },
+    {
+      "id": "cancelled",
+      "name": "Cancelled",
+      "description": "The order was cancelled before it shipped.",
+      "terminal": true
+    }
+  ],
+  "events": [
+    { "id": "payment_succeeded", "description": "The payment provider captured the payment." },
+    { "id": "payment_declined", "description": "The payment provider declined the payment." },
+    { "id": "retry_payment", "description": "The customer tries to pay again." },
+    { "id": "cancel", "description": "The customer cancels the order." },
+    { "id": "ship", "description": "The warehouse hands the parcel to the carrier." },
+    { "id": "deliver", "description": "The carrier confirms delivery." },
+    { "id": "request_refund", "description": "The customer asks for their money back." },
+    { "id": "approve_refund", "description": "Support approves the refund." },
+    { "id": "reject_refund", "description": "Support rejects the refund." },
+    { "id": "close", "description": "The return window has elapsed." }
+  ],
+  "transitions": [
+    {
+      "id": "confirm_payment",
+      "source": "pending_payment",
+      "target": "paid",
+      "event": "payment_succeeded",
+      "actor": "payment_provider"
+    },
+    {
+      "id": "decline_payment",
+      "source": "pending_payment",
+      "target": "payment_failed",
+      "event": "payment_declined",
+      "actor": "payment_provider"
+    },
+    {
+      "id": "retry_payment",
+      "source": "payment_failed",
+      "target": "pending_payment",
+      "event": "retry_payment",
+      "actor": "customer",
+      "guard": "payment_attempts < 3",
+      "description": "Customers get three attempts before the order must be cancelled."
+    },
+    {
+      "id": "abandon_order",
+      "source": "payment_failed",
+      "target": "cancelled",
+      "event": "cancel",
+      "actor": "customer"
+    },
+    {
+      "id": "cancel_unpaid_order",
+      "source": "pending_payment",
+      "target": "cancelled",
+      "event": "cancel",
+      "actor": "customer"
+    },
+    {
+      "id": "cancel_paid_order",
+      "source": "paid",
+      "target": "cancelled",
+      "event": "cancel",
+      "actor": "customer",
+      "description": "Paid orders can still be cancelled until they ship; the payment is voided."
+    },
+    {
+      "id": "ship_order",
+      "source": "paid",
+      "target": "shipped",
+      "event": "ship",
+      "actor": "warehouse"
+    },
+    {
+      "id": "deliver_order",
+      "source": "shipped",
+      "target": "delivered",
+      "event": "deliver",
+      "actor": "carrier"
+    },
+    {
+      "id": "request_refund",
+      "source": "delivered",
+      "target": "refund_requested",
+      "event": "request_refund",
+      "actor": "customer",
+      "guard": "days_since_delivery <= 30"
+    },
+    {
+      "id": "approve_refund",
+      "source": "refund_requested",
+      "target": "refunded",
+      "event": "approve_refund",
+      "actor": "support_agent",
+      "guard": "refund_amount > 0 and refund_amount <= order_total"
+    },
+    {
+      "id": "reject_refund",
+      "source": "refund_requested",
+      "target": "completed",
+      "event": "reject_refund",
+      "actor": "support_agent"
+    },
+    {
+      "id": "close_order",
+      "source": "delivered",
+      "target": "completed",
+      "event": "close",
+      "actor": "scheduler",
+      "guard": "days_since_delivery > 30"
+    }
+  ],
+  "actors": [
+    { "id": "customer", "name": "Customer" },
+    { "id": "payment_provider", "name": "Payment provider" },
+    { "id": "warehouse", "name": "Warehouse" },
+    { "id": "carrier", "name": "Carrier" },
+    { "id": "support_agent", "name": "Support agent" },
+    { "id": "scheduler", "name": "Scheduler", "description": "Background job that closes orders." }
+  ],
+  "variables": [
+    {
+      "id": "order_total",
+      "type": "number",
+      "default": 0,
+      "description": "Amount paid by the customer."
+    },
+    {
+      "id": "refund_amount",
+      "type": "number",
+      "default": 0,
+      "description": "Amount the customer asks to get back."
+    },
+    {
+      "id": "days_since_delivery",
+      "type": "number",
+      "default": 0,
+      "description": "Days elapsed since the carrier confirmed delivery."
+    },
+    {
+      "id": "payment_attempts",
+      "type": "number",
+      "default": 0,
+      "description": "Number of failed payment attempts so far."
+    }
+  ],
+  "rules": [
+    {
+      "id": "refund_within_order_total",
+      "condition": "refund_amount <= order_total",
+      "states": ["refund_requested", "refunded"],
+      "description": "A refund can never exceed what the customer paid."
+    },
+    {
+      "id": "paid_orders_have_a_total",
+      "condition": "order_total > 0",
+      "states": ["paid", "shipped", "delivered"],
+      "description": "Once paid, an order always has a positive total."
+    }
+  ]
+}
