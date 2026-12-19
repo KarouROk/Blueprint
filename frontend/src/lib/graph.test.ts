@@ -76,12 +76,25 @@ describe('edge geometry', () => {
     assert.deepEqual(borderPoint(box, { x: 50, y: -100 }), { x: 50, y: 0 });
   });
 
-  it('draws straight edges between box borders', () => {
-    const target = { x: 300, y: 0, width: 100, height: 50 };
-    const geometry = transitionGeometry(box, target, 0);
-    assert.equal(geometry.path, 'M 100 25 Q 200 25 300 25');
-    assert.equal(geometry.labelX, 200);
-    assert.deepEqual([geometry.anchorX, geometry.anchorY], [0, 0]);
+  it('connects the facing sides of two states', () => {
+    const right = { x: 300, y: 0, width: 100, height: 50 };
+    const across = transitionGeometry(box, right, 0);
+    assert.equal(across.path, 'M 100 25 C 200 25, 200 25, 300 25');
+    assert.equal(across.labelX, 200);
+    assert.deepEqual([across.anchorX, across.anchorY], [0, 0]);
+
+    const below = { x: 0, y: 200, width: 100, height: 50 };
+    const down = transitionGeometry(box, below, 0);
+    assert.ok(down.path.startsWith('M 50 50 C'));
+    assert.ok(down.path.endsWith('50 200'));
+  });
+
+  it('keeps ports off the rounded corners', () => {
+    const farBelow = { x: 400, y: 120, width: 100, height: 50 };
+    const geometry = transitionGeometry(box, farBelow, 0);
+    const [x, y] = geometry.path.slice(2).split(' ').map(Number);
+    assert.equal(x, 100);
+    assert.ok(y >= 14 && y <= 36);
   });
 
   it('puts the labels of opposite transitions on opposite sides', () => {

@@ -26,10 +26,9 @@ export function StateNode({ id, data, selected }: NodeProps<StateNodeType>) {
     .join(' ');
 
   return (
-    <div className={classes} title={issues.map((issue) => issue.message).join('\n') || undefined}>
+    <div className={classes} title={issues.map((issue) => issue.message).join('\n') || data.state.id}>
       {data.initial && <span className="initial-marker" aria-label="Initial state" />}
       <div className="state-name">{displayName(data.state)}</div>
-      <div className="state-id">{data.state.id}</div>
       {severity && (
         <span className={`issue-count is-${severity}`} aria-label={`${issues.length} problems`}>
           {issues.filter((issue) => issue.severity !== 'info').length}

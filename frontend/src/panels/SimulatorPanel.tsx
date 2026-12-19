@@ -25,7 +25,7 @@ export function SimulatorPanel({ spec, simulation }: SimulatorPanelProps) {
   return (
     <div className="simulator">
       <div className="sim-current">
-        <span className="muted">Current state</span>
+        <span className="sim-label">Current state</span>
         <strong>{current ? displayName(current) : result.final_state}</strong>
         {result.finished && <span className="tag">Finished</span>}
       </div>
@@ -36,7 +36,7 @@ export function SimulatorPanel({ spec, simulation }: SimulatorPanelProps) {
           <div className="sim-context">
             {spec.variables.map((variable) => (
               <label key={variable.id} className="sim-variable">
-                <code>{variable.id}</code>
+                <span>{variable.id}</span>
                 {variable.type === 'boolean' ? (
                   <input
                     type="checkbox"
@@ -71,11 +71,11 @@ export function SimulatorPanel({ spec, simulation }: SimulatorPanelProps) {
               <button
                 key={option.transition}
                 type="button"
-                className={option.enabled ? 'is-primary' : undefined}
+                className={option.enabled ? 'is-enabled' : 'is-blocked'}
                 onClick={() => simulation.fire(option.event)}
                 title={option.guard ? `Requires ${option.guard}` : undefined}
               >
-                <code>{option.event}</code>
+                <span className="event-name">{option.event}</span>
                 <span className="event-target">to {option.target}</span>
                 {option.guard && <span className={`event-guard${option.enabled ? '' : ' is-blocked'}`}>[{option.guard}]</span>}
               </button>
@@ -102,7 +102,7 @@ export function SimulatorPanel({ spec, simulation }: SimulatorPanelProps) {
           </li>
           {result.steps.map((step) => (
             <li key={step.index} className={`sim-step${step.accepted ? '' : ' is-rejected'}`}>
-              <code>{step.event}</code>{' '}
+              <span className="event-name">{step.event}</span>{' '}
               {step.accepted ? (
                 <>
                   moved to <strong>{step.target}</strong>

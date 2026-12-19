@@ -4,7 +4,7 @@ import { ReactFlowProvider } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { Canvas, type Selection } from '@/components/Canvas';
-import { TitleBlock } from '@/components/TitleBlock';
+import { Summary } from '@/components/Summary';
 import { Toolbar } from '@/components/Toolbar';
 import type { SimulationView } from '@/lib/editorContext';
 import { withLayout } from '@/lib/graph';
@@ -201,7 +201,7 @@ export function Editor() {
               onSelect={select}
               onChange={change}
             >
-              <TitleBlock spec={spec} report={report} dirty={dirty} onShowProblems={() => setTab('problems')} />
+              <Summary spec={spec} report={report} dirty={dirty} onShowProblems={() => setTab('problems')} />
             </Canvas>
           </ReactFlowProvider>
         ) : (

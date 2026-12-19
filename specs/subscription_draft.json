@@ -39,5 +39,14 @@
   ],
   "variables": [
     { "id": "retries", "type": "number", "default": 0 }
-  ]
+  ],
+  "layout": {
+    "paused": { "x": 0, "y": 0 },
+    "trial": { "x": 380, "y": 0 },
+    "active": { "x": 380, "y": 170 },
+    "past_due": { "x": 0, "y": 340 },
+    "cancelled": { "x": 380, "y": 340 },
+    "churned": { "x": 760, "y": 340 },
+    "suspended": { "x": 0, "y": 510 }
+  }
 }

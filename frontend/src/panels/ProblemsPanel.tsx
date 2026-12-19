@@ -7,6 +7,12 @@ const GROUPS: { severity: Severity; title: string }[] = [
   { severity: 'info', title: 'Notes' },
 ];
 
+/** UNKNOWN_EVENT -> "Unknown event". */
+function readable(code: string): string {
+  const words = code.toLowerCase().replaceAll('_', ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 interface ProblemsPanelProps {
   spec: WorkflowSpec;
   report: ValidationReport | null;
@@ -48,10 +54,14 @@ export function ProblemsPanel({ spec, report, onSelect }: ProblemsPanelProps) {
                 return (
                   <li key={index} className={`problem is-${severity}`}>
                     <button type="button" disabled={!target} onClick={() => onSelect(target)}>
-                      <span className="problem-message">{issue.message}</span>
-                      {issue.hint && <span className="problem-hint">{issue.hint}</span>}
-                      <span className="problem-meta">
-                        <code>{issue.code}</code> at <code>{issue.path || 'document'}</code>
+                      <span className="problem-dot" aria-hidden="true" />
+                      <span className="problem-body">
+                        <span className="problem-message">{issue.message}</span>
+                        {issue.hint && <span className="problem-hint">{issue.hint}</span>}
+                        <span className="problem-meta">
+                          <span>{readable(issue.code)}</span>
+                          <code>{issue.path || 'document'}</code>
+                        </span>
                       </span>
                     </button>
                   </li>

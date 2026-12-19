@@ -17,7 +17,7 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      className="theme-toggle is-quiet"
+      className="icon theme-toggle"
       aria-label={label}
       title={label}
       onClick={() => {

@@ -152,8 +152,7 @@ export function Canvas({ spec, issues, simulation, selection, onSelect, onChange
           minZoom={0.2}
           proOptions={{ hideAttribution: true }}
         >
-          <Background id="minor" variant={BackgroundVariant.Lines} gap={24} color="var(--grid-minor)" />
-          <Background id="major" variant={BackgroundVariant.Lines} gap={120} color="var(--grid-major)" />
+          <Background variant={BackgroundVariant.Dots} gap={22} size={1.6} color="var(--grid-dot)" />
           <Controls showInteractive={false} position="bottom-left" />
           <Panel position="top-left" className="canvas-tools">
             <button type="button" onClick={() => applyLayout(tidyLayout)}>
@@ -163,7 +162,7 @@ export function Canvas({ spec, issues, simulation, selection, onSelect, onChange
               Organic layout
             </button>
             <button type="button" onClick={() => fitView({ ...FIT, duration: 300 })}>
-              Fit to screen
+              Fit
             </button>
           </Panel>
           {children}
@@ -186,11 +185,11 @@ function ArrowMarkers() {
             viewBox="0 0 10 10"
             refX="9"
             refY="5"
-            markerWidth="9"
-            markerHeight="9"
+            markerWidth="7"
+            markerHeight="7"
             orient="auto-start-reverse"
           >
-            <path d="M 0 1 L 9 5 L 0 9 z" style={{ fill: colour }} />
+            <path d="M 0.5 1 L 9.5 5 L 0.5 9 L 3 5 z" style={{ fill: colour }} />
           </marker>
         ))}
       </defs>

@@ -43,28 +43,38 @@ export function Toolbar(props: ToolbarProps) {
         </select>
       </label>
 
-      <div className="toolbar-actions">
-        <button type="button" onClick={props.onNew}>
-          New
-        </button>
-        <button type="button" className="is-primary" onClick={props.onSave} disabled={!dirty} title="Save (Ctrl+S)">
-          {dirty ? 'Save' : 'Saved'}
-        </button>
-        <button type="button" onClick={props.onUndo} disabled={!props.canUndo} title="Undo (Ctrl+Z)">
-          Undo
-        </button>
-        <button type="button" onClick={props.onRedo} disabled={!props.canRedo} title="Redo (Ctrl+Shift+Z)">
-          Redo
-        </button>
-        <button type="button" className="is-quiet" onClick={props.onDelete} disabled={!currentId || unsavedNew}>
-          Delete
-        </button>
-        <ThemeToggle />
-      </div>
-
       <p className={`toolbar-message${message?.tone === 'error' ? ' is-error' : ''}`} role="status">
         {message?.text}
       </p>
+
+      <div className="toolbar-actions">
+        <div className="toolbar-group">
+          <button type="button" className="icon" onClick={props.onUndo} disabled={!props.canUndo} aria-label="Undo" title="Undo (Ctrl+Z)">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M7.5 5 4 8.5 7.5 12" />
+              <path d="M4.5 8.5h7a4 4 0 0 1 0 8H9" />
+            </svg>
+          </button>
+          <button type="button" className="icon" onClick={props.onRedo} disabled={!props.canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M12.5 5 16 8.5 12.5 12" />
+              <path d="M15.5 8.5h-7a4 4 0 0 0 0 8H11" />
+            </svg>
+          </button>
+        </div>
+        <div className="toolbar-group">
+          <button type="button" className="is-quiet" onClick={props.onNew}>
+            New
+          </button>
+          <button type="button" className="is-quiet" onClick={props.onDelete} disabled={!currentId || unsavedNew}>
+            Delete
+          </button>
+          <ThemeToggle />
+        </div>
+        <button type="button" className="save is-primary" onClick={props.onSave} disabled={!dirty} title="Save (Ctrl+S)">
+          {dirty ? 'Save' : 'Saved'}
+        </button>
+      </div>
     </header>
   );
 }

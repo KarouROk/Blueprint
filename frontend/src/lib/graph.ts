@@ -1,5 +1,5 @@
 // Turns a specification into React Flow nodes and edges, lays them out and
-// computes the "floating" edge geometry (lines that meet the node borders).
+// computes the edge geometry (curves that flow out of the facing sides of states).
 import dagre from '@dagrejs/dagre';
 import type { Edge, Node } from '@xyflow/react';
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY } from 'd3-force';
@@ -7,7 +7,7 @@ import type { SimulationLinkDatum, SimulationNodeDatum } from 'd3-force';
 import type { Position, State, Transition, WorkflowSpec } from './types';
 
 export const NODE_WIDTH = 176;
-export const NODE_HEIGHT = 58;
+export const NODE_HEIGHT = 46;
 
 export type StateNodeData = { state: State; initial: boolean };
 export type StateNode = Node<StateNodeData, 'state'>;
@@ -162,31 +162,68 @@ export function borderPoint(box: Box, toward: Position): Position {
   return { x: c.x + dx * scale, y: c.y + dy * scale };
 }
 
-/** A curve from one box to another, bent sideways by `offset` (0 means straight). */
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/** Keeps ports away from the rounded corners of a state. */
+const CORNER = 14;
+
+/**
+ * A smooth S-curve from one box to another. It leaves the side of the source
+ * that faces the target and enters the facing side of the target, like a cable,
+ * so edges flow out of states instead of poking through their corners. Parallel
+ * transitions (`offset` other than 0) use separate ports and bow apart.
+ */
 export function transitionGeometry(source: Box, target: Box, offset: number): EdgeGeometry {
   const a = centre(source);
   const b = centre(target);
-  const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-  const bend = offset * 64;
-  // Unit normal of the a -> b line; the control point is the midpoint pushed along it.
-  const normal = { x: -(b.y - a.y) / length, y: (b.x - a.x) / length };
-  const control = {
-    x: (a.x + b.x) / 2 + normal.x * bend,
-    y: (a.y + b.y) / 2 + normal.y * bend,
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = Math.hypot(dx, dy) || 1;
+  // Unit normal of the a -> b line: the side parallel transitions bow towards.
+  const normal = { x: -dy / length, y: dx / length };
+
+  // Workflows read top to bottom, so states on different rows connect through
+  // their top and bottom unless they sit far apart sideways.
+  const gapX = Math.abs(dx) - (source.width + target.width) / 2;
+  const gapY = Math.abs(dy) - (source.height + target.height) / 2;
+  const horizontal = gapY < 24 || gapX > gapY * 2.5;
+  const out = horizontal ? { x: Math.sign(dx) || 1, y: 0 } : { x: 0, y: Math.sign(dy) || 1 };
+
+  const port = (box: Box, side: Position, toward: Position): Position => {
+    // Slide along the side towards the other state, then apart from parallel edges.
+    const exit = borderPoint(box, toward);
+    if (horizontal) {
+      const y = exit.y + normal.y * offset * 28;
+      return {
+        x: side.x > 0 ? box.x + box.width : box.x,
+        y: clamp(y, box.y + CORNER, box.y + box.height - CORNER),
+      };
+    }
+    const x = exit.x + normal.x * offset * 40;
+    return {
+      x: clamp(x, box.x + CORNER, box.x + box.width - CORNER),
+      y: side.y > 0 ? box.y + box.height : box.y,
+    };
   };
-  const start = borderPoint(source, offset ? control : b);
-  const end = borderPoint(target, offset ? control : a);
-  // Point at t = 0.5 on the quadratic curve, where the label goes.
-  const labelX = 0.25 * start.x + 0.5 * control.x + 0.25 * end.x;
-  const labelY = 0.25 * start.y + 0.5 * control.y + 0.25 * end.y;
-  // A bent curve keeps its label on the outside of the bend, so the labels of
-  // transitions between the same two states never cover each other.
+
+  const start = port(source, out, b);
+  const end = port(target, { x: -out.x, y: -out.y }, a);
+  const reach = clamp(Math.abs(horizontal ? end.x - start.x : end.y - start.y) * 0.5, 32, 160);
+  const bow = offset * 36;
+  const c1 = { x: start.x + out.x * reach + normal.x * bow, y: start.y + out.y * reach + normal.y * bow };
+  const c2 = { x: end.x - out.x * reach + normal.x * bow, y: end.y - out.y * reach + normal.y * bow };
+  const round = (value: number) => Math.round(value * 10) / 10;
+
+  // The label sits at the middle of the curve (t = 0.5) and, on a bowed curve,
+  // grows outwards so labels of parallel transitions never cover each other.
   return {
-    path: `M ${start.x} ${start.y} Q ${control.x} ${control.y} ${end.x} ${end.y}`,
-    labelX,
-    labelY,
-    anchorX: bend ? normal.x * Math.sign(bend) : 0,
-    anchorY: bend ? normal.y * Math.sign(bend) : 0,
+    path: `M ${round(start.x)} ${round(start.y)} C ${round(c1.x)} ${round(c1.y)}, ${round(c2.x)} ${round(
+      c2.y,
+    )}, ${round(end.x)} ${round(end.y)}`,
+    labelX: (start.x + 3 * c1.x + 3 * c2.x + end.x) / 8,
+    labelY: (start.y + 3 * c1.y + 3 * c2.y + end.y) / 8,
+    anchorX: offset ? normal.x * Math.sign(offset) : 0,
+    anchorY: offset ? normal.y * Math.sign(offset) : 0,
   };
 }
 

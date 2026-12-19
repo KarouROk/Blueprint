@@ -213,8 +213,8 @@
     "cancelled": { "x": 686, "y": 150 },
     "shipped": { "x": 330, "y": 300 },
     "delivered": { "x": 330, "y": 450 },
-    "refund_requested": { "x": 0, "y": 600 },
-    "completed": { "x": 330, "y": 750 },
-    "refunded": { "x": 0, "y": 750 }
+    "refund_requested": { "x": -190, "y": 620 },
+    "completed": { "x": 330, "y": 620 },
+    "refunded": { "x": -190, "y": 790 }
   }
 }
