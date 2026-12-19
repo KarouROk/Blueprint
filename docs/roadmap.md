@@ -1,13 +1,28 @@
-## Roadmap
+# Roadmap
 
-- **Phase 1 — Specification Foundation:** Build Pydantic models for workflows, states, transitions, business rules and decision tables. Add JSON support.
+## Done
 
-- **Phase 2 — Deterministic Engine:** Implement validation, inconsistency detection, unreachable state detection and workflow simulation.
+- **Specification foundation.** Pydantic models for workflows: states, events,
+  transitions, actors, typed variables and rules, stored as JSON with a
+  published JSON Schema.
+- **Deterministic engine.** Validation with stable issue codes and fix hints,
+  reachability and dead-end analysis, simulation with guards, actor
+  permissions and rule invariants, transition-coverage test scenarios,
+  Mermaid export and structural diffs.
+- **Interfaces.** A command-line tool, a FastAPI backend and an MCP server,
+  all built on the same engine functions.
+- **AI engineering.** A LangGraph assistant that drafts a specification,
+  validates it and repairs it with the validator's feedback, plus an
+  evaluation harness that scores it on benchmark cases.
+- **Visual editor.** A React Flow editor with live validation, simulation,
+  the assistant and export.
 
-- **Phase 3 — Backend & MCP:** Expose Blueprint through FastAPI and MCP so AI coding agents can interact with specifications and validation tools.
+## Next
 
-- **Phase 4 — AI Engineering:** Build an agent that generates and refines specifications using LLMs, with validation feedback and human approval. Evaluate its reliability using test cases and benchmarks.
-
-- **Phase 5 — Frontend:** Learn React, TypeScript and Next.js, then build a visual specification editor with React Flow.
-
-- **Phase 6 — Expansion:** Explore decision modelling (DMN), business rules, marketing automation and additional integrations.
+- **Decision tables.** Model rules such as pricing or eligibility as tables
+  (in the spirit of DMN) and check them for gaps and overlaps.
+- **Code generation checks.** Generate a test suite from the scenarios that
+  an agent's implementation must pass.
+- **Hierarchical states.** Nested and parallel states for larger workflows.
+- **Collaboration.** Version history and review of specification changes,
+  using the existing structural diff.
