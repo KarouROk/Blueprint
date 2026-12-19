@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import re
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,11 +21,30 @@ from blueprint.workspace import Workspace
 
 _API_PREFIXES = ("/api", "/docs", "/redoc", "/openapi.json")
 
-# The editor only talks to its own origin; React Flow needs inline styles.
-_CONTENT_SECURITY_POLICY = (
-    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-    "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
-)
+# An inline <script> element (one without a src attribute) and its contents.
+_INLINE_SCRIPT = re.compile(r"<script(?![^>]*\ssrc=)[^>]*>(.*?)</script>", re.DOTALL)
+
+
+def content_security_policy(ui_dir: Path | None) -> str:
+    """A Content Security Policy that only lets the editor run its own code.
+
+    The Next.js export contains a few inline scripts (the page's React payload).
+    Instead of allowing every inline script, the policy pins the SHA-256 hash of
+    each one found in the built pages, so an injected script would still be blocked.
+    React Flow positions elements with inline styles, so those are allowed.
+    """
+    hashes: set[str] = set()
+    if ui_dir is not None:
+        for page in ui_dir.rglob("*.html"):
+            for script in _INLINE_SCRIPT.findall(page.read_text(encoding="utf-8")):
+                digest = hashlib.sha256(script.encode()).digest()
+                hashes.add(f"'sha256-{base64.b64encode(digest).decode()}'")
+    script_src = " ".join(["'self'", *sorted(hashes)])
+    return (
+        f"default-src 'self'; script-src {script_src}; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; "
+        "base-uri 'self'; form-action 'self'"
+    )
 
 
 def create_app(settings: Settings | None = None, chat_model: ChatModel | None = None) -> FastAPI:
@@ -35,6 +58,8 @@ def create_app(settings: Settings | None = None, chat_model: ChatModel | None = 
     app.state.settings = settings
     app.state.workspace = Workspace(settings.workspace)
     app.state.chat_model = chat_model or model_from_settings(settings)
+    ui_dir = settings.resolved_ui_dir()
+    policy = content_security_policy(ui_dir)
 
     app.add_middleware(
         CORSMiddleware,
@@ -57,12 +82,11 @@ def create_app(settings: Settings | None = None, chat_model: ChatModel | None = 
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Frame-Options"] = "DENY"
         if not request.url.path.startswith(_API_PREFIXES):
-            response.headers["Content-Security-Policy"] = _CONTENT_SECURITY_POLICY
+            response.headers["Content-Security-Policy"] = policy
         return response
 
     app.include_router(router, prefix="/api")
 
-    ui_dir = settings.resolved_ui_dir()
     if ui_dir is not None:
         app.mount("/", StaticFiles(directory=ui_dir, html=True), name="ui")
     return app

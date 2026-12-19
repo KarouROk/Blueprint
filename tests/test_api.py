@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import shutil
 from pathlib import Path
 from typing import Any
@@ -105,9 +107,9 @@ def test_large_bodies_are_rejected(client: TestClient) -> None:
 def test_cors_only_allows_configured_origins(client: TestClient) -> None:
     allowed = client.options(
         "/api/specs",
-        headers={"Origin": "http://localhost:5173", "Access-Control-Request-Method": "GET"},
+        headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "GET"},
     )
-    assert allowed.headers["access-control-allow-origin"] == "http://localhost:5173"
+    assert allowed.headers["access-control-allow-origin"] == "http://localhost:3000"
     denied = client.options(
         "/api/specs",
         headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "GET"},
@@ -118,9 +120,19 @@ def test_cors_only_allows_configured_origins(client: TestClient) -> None:
 def test_serves_the_built_editor_with_a_csp(tmp_path: Path) -> None:
     ui = tmp_path / "ui"
     ui.mkdir()
-    (ui / "index.html").write_text("<!doctype html><title>Blueprint</title>")
+    (ui / "index.html").write_text(
+        "<!doctype html><title>Blueprint</title>"
+        '<script src="/app.js" async></script><script>start()</script>'
+    )
     client = TestClient(create_app(Settings(workspace=tmp_path, ui_dir=ui)))
     response = client.get("/")
     assert "Blueprint" in response.text
-    assert "default-src 'self'" in response.headers["content-security-policy"]
+    policy = response.headers["content-security-policy"]
+    assert "default-src 'self'" in policy
     assert "content-security-policy" not in client.get("/api/health").headers
+
+    # Only the inline script that is part of the build may run, pinned by its hash.
+    digest = base64.b64encode(hashlib.sha256(b"start()").digest()).decode()
+    script_src = policy.split("script-src ")[1].split(";")[0]
+    assert script_src == f"'self' 'sha256-{digest}'"
+    assert "unsafe-inline" not in script_src

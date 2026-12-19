@@ -23,7 +23,7 @@ def test_json_round_trip_is_lossless(order_spec: WorkflowSpec) -> None:
 
 
 def test_file_format_omits_default_values(order_spec: WorkflowSpec) -> None:
-    text = order_spec.to_json()
+    text = order_spec.model_copy(update={"layout": {}}).to_json()
     assert '"terminal": false' not in text
     assert '"layout"' not in text
 

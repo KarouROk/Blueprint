@@ -205,5 +205,16 @@
       "states": ["paid", "shipped", "delivered"],
       "description": "Once paid, an order always has a positive total."
     }
-  ]
+  ],
+  "layout": {
+    "pending_payment": { "x": 330, "y": 0 },
+    "payment_failed": { "x": 686, "y": 0 },
+    "paid": { "x": 330, "y": 150 },
+    "cancelled": { "x": 686, "y": 150 },
+    "shipped": { "x": 330, "y": 300 },
+    "delivered": { "x": 330, "y": 450 },
+    "refund_requested": { "x": 0, "y": 600 },
+    "completed": { "x": 330, "y": 750 },
+    "refunded": { "x": 0, "y": 750 }
+  }
 }

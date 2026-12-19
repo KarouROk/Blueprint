@@ -1,0 +1,63 @@
+// Typed wrappers around the Blueprint HTTP API.
+import type {
+  AssistantStatus,
+  GenerationResult,
+  ScenarioSuite,
+  SimulationResult,
+  SpecSummary,
+  Step,
+  ValidationReport,
+  Value,
+  WorkflowSpec,
+} from './types';
+
+export class ApiError extends Error {}
+
+async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal) {
+  const response = await fetch(`/api${path}`, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new ApiError(describe(payload?.detail, response.status));
+  }
+  return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+function describe(detail: unknown, status: number): string {
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail) && detail.length > 0) {
+    const { loc = [], msg = 'Invalid request' } = detail[0] as { loc?: unknown[]; msg?: string };
+    const where = loc.filter((part) => part !== 'body').join('.');
+    return where ? `${msg} (at ${where})` : msg;
+  }
+  return `Request failed (${status})`;
+}
+
+export const api = {
+  listSpecs: () => request<SpecSummary[]>('GET', '/specs'),
+  getSpec: (id: string) => request<WorkflowSpec>('GET', `/specs/${encodeURIComponent(id)}`),
+  saveSpec: (spec: WorkflowSpec) =>
+    request<{ spec: WorkflowSpec; report: ValidationReport }>(
+      'PUT',
+      `/specs/${encodeURIComponent(spec.id)}`,
+      spec,
+    ),
+  deleteSpec: (id: string) => request<void>('DELETE', `/specs/${encodeURIComponent(id)}`),
+  validate: (spec: WorkflowSpec, signal?: AbortSignal) =>
+    request<ValidationReport>('POST', '/validate', spec, signal),
+  simulate: (spec: WorkflowSpec, steps: Step[], context: Record<string, Value>) =>
+    request<SimulationResult>('POST', '/simulate', { spec, steps, context }),
+  scenarios: (spec: WorkflowSpec) => request<ScenarioSuite>('POST', '/scenarios', spec),
+  mermaid: (spec: WorkflowSpec) =>
+    request<{ mermaid: string }>('POST', '/export/mermaid', spec).then((r) => r.mermaid),
+  assistantStatus: () => request<AssistantStatus>('GET', '/assistant'),
+  generate: (requirements: string, baseSpec: WorkflowSpec | null) =>
+    request<GenerationResult>('POST', '/assistant/generate', {
+      requirements,
+      base_spec: baseSpec,
+    }),
+};

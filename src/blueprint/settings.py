@@ -14,14 +14,14 @@ class Settings(BaseSettings):
     workspace: Path = Path("specs")
     """Folder holding the specification files."""
 
-    cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
-    """Browser origins allowed to call the API (the Vite dev server by default)."""
+    cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+    """Browser origins allowed to call the API (the Next.js dev server by default)."""
 
     max_request_bytes: int = 1_000_000
     """Requests with a larger body are rejected with 413."""
 
     ui_dir: Path | None = None
-    """Built frontend to serve at '/'. Defaults to frontend/dist when it exists."""
+    """Built editor to serve at '/'. Defaults to frontend/out (the Next.js export) if it exists."""
 
     llm_base_url: str = "https://api.openai.com/v1"
     """Any OpenAI-compatible endpoint: a hosted provider, Ollama, LM Studio, vLLM..."""
@@ -40,5 +40,5 @@ class Settings(BaseSettings):
     """How many draft/repair rounds the assistant may use."""
 
     def resolved_ui_dir(self) -> Path | None:
-        candidate = self.ui_dir or Path("frontend/dist")
+        candidate = self.ui_dir or Path("frontend/out")
         return candidate if (candidate / "index.html").is_file() else None

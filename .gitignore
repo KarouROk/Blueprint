@@ -49,10 +49,11 @@ artifacts/
 evaluation-results/
 model-cache/
 
-# Frontend dependencies and generated output (future)
+# Frontend dependencies and generated output
 node_modules/
 .next/
 out/
+next-env.d.ts
 .turbo/
 .vercel/
 *.tsbuildinfo
