@@ -180,6 +180,32 @@ def schema() -> None:
     print(json.dumps(WorkflowSpec.model_json_schema(), indent=2))
 
 
+@app.command()
+def serve(
+    workspace: Annotated[Path, typer.Option(help="Folder with specification files.")] = Path(
+        "specs"
+    ),
+    host: Annotated[str, typer.Option(help="Interface to bind.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(help="Port to listen on.")] = 8000,
+) -> None:
+    """Start the API and the visual editor."""
+    import uvicorn
+
+    from blueprint.api import create_app
+    from blueprint.settings import Settings
+
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        errors.print(
+            "[yellow]Warning:[/yellow] the API has no authentication. Only expose it on a "
+            "trusted network."
+        )
+    settings = Settings(workspace=workspace)
+    if settings.resolved_ui_dir() is None:
+        console.print("Editor not built: run `npm run build` in frontend/ or use `npm run dev`.")
+    console.print(f"Blueprint is running on http://{host}:{port} (API docs at /docs)")
+    uvicorn.run(create_app(settings), host=host, port=port, log_level="warning")
+
+
 # --------------------------------------------------------------------------- #
 # Helpers
 # --------------------------------------------------------------------------- #
