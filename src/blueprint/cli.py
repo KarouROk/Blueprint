@@ -266,6 +266,53 @@ def generate(
         console.print(f"[green]Saved {target}[/green]")
 
 
+@app.command(name="eval")
+def evaluate(
+    cases: Annotated[Path, typer.Argument(help="Benchmark cases (JSON).")] = Path(
+        "evals/cases.json"
+    ),
+    out: Annotated[Path | None, typer.Option(help="Also write the report as JSON.")] = None,
+) -> None:
+    """Score the assistant on benchmark cases with the configured model."""
+    from blueprint.assistant import model_from_settings
+    from blueprint.evaluation import load_cases, run_evaluation
+    from blueprint.settings import Settings
+
+    settings = Settings()
+    model = model_from_settings(settings)
+    if model is None:
+        errors.print("[red]No model configured.[/red] Set BLUEPRINT_LLM_MODEL (see .env.example).")
+        raise typer.Exit(2)
+
+    report = run_evaluation(
+        model,
+        load_cases(cases),
+        max_attempts=settings.llm_max_attempts,
+        on_result=lambda r: console.print(f"  {r.case}: score {r.score:.2f} ({r.seconds}s)"),
+    )
+    table = Table(title=f"Evaluation of {report.model}")
+    for column in ("case", "valid", "states", "transitions", "attempts", "score"):
+        table.add_column(column)
+    for r in report.cases:
+        table.add_row(
+            r.case,
+            "yes" if r.valid else f"[red]no[/red] {r.failure or f'{r.errors} errors'}",
+            f"{r.state_recall:.0%}",
+            f"{r.transition_recall:.0%}",
+            str(r.attempts),
+            f"{r.score:.2f}",
+        )
+    console.print(table)
+    console.print(
+        f"validity {report.validity_rate:.0%} | state recall {report.state_recall:.0%} | "
+        f"transition recall {report.transition_recall:.0%} | "
+        f"mean attempts {report.mean_attempts} | [bold]score {report.score:.2f}[/bold]"
+    )
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(report.model_dump_json(indent=2), encoding="utf-8")
+
+
 # --------------------------------------------------------------------------- #
 # Helpers
 # --------------------------------------------------------------------------- #

@@ -1,0 +1,87 @@
+[
+  {
+    "id": "order_refund",
+    "requirements": "Customers place an order and pay for it. A declined payment can be retried up to three times or the order is cancelled. Paid orders can be cancelled until they ship. The warehouse ships the order and the carrier delivers it. Within 30 days of delivery the customer can request a refund, which support approves or rejects; refunds can never exceed the order total. Otherwise the order is completed when the return window closes.",
+    "states": [
+      { "id": "pending_payment", "aliases": ["awaiting_payment", "placed", "created"] },
+      { "id": "paid" },
+      { "id": "shipped" },
+      { "id": "delivered" },
+      { "id": "refund_requested", "aliases": ["refund_pending", "return_requested"] },
+      { "id": "refunded" },
+      { "id": "completed", "aliases": ["closed"] },
+      { "id": "cancelled", "aliases": ["canceled"] }
+    ],
+    "transitions": [
+      ["pending_payment", "paid"],
+      ["paid", "shipped"],
+      ["shipped", "delivered"],
+      ["delivered", "refund_requested"],
+      ["refund_requested", "refunded"],
+      ["delivered", "completed"],
+      ["paid", "cancelled"]
+    ]
+  },
+  {
+    "id": "support_ticket",
+    "requirements": "A support ticket is opened by a customer and assigned to an agent. The agent works on it and can ask the customer for more information, which pauses the ticket until the customer replies. When the agent resolves the ticket the customer can confirm, which closes it, or reopen it within 7 days. Tickets can be escalated to a specialist team while in progress.",
+    "states": [
+      { "id": "open", "aliases": ["new", "opened"] },
+      { "id": "in_progress", "aliases": ["assigned", "working"] },
+      { "id": "waiting_on_customer", "aliases": ["pending_customer", "awaiting_customer", "on_hold"] },
+      { "id": "escalated" },
+      { "id": "resolved" },
+      { "id": "closed" }
+    ],
+    "transitions": [
+      ["open", "in_progress"],
+      ["in_progress", "waiting_on_customer"],
+      ["waiting_on_customer", "in_progress"],
+      ["in_progress", "resolved"],
+      ["resolved", "closed"],
+      ["resolved", "in_progress"],
+      ["in_progress", "escalated"]
+    ]
+  },
+  {
+    "id": "document_approval",
+    "requirements": "An author writes a document as a draft and submits it for review. A reviewer approves it, rejects it for good, or requests changes, which sends it back to the author as a draft. Documents with a budget above 10000 need a second approval from a manager before they are approved. Approved documents are published.",
+    "states": [
+      { "id": "draft" },
+      { "id": "in_review", "aliases": ["submitted", "under_review", "review"] },
+      { "id": "manager_review", "aliases": ["awaiting_manager", "second_approval", "pending_manager_approval"] },
+      { "id": "approved" },
+      { "id": "rejected" },
+      { "id": "published" }
+    ],
+    "transitions": [
+      ["draft", "in_review"],
+      ["in_review", "draft"],
+      ["in_review", "rejected"],
+      ["in_review", "manager_review"],
+      ["manager_review", "approved"],
+      ["approved", "published"]
+    ]
+  },
+  {
+    "id": "job_application",
+    "requirements": "Candidates apply to a job. Recruiters screen applications and either reject them or invite the candidate to an interview. After the interview the hiring team rejects the candidate or makes an offer. The candidate accepts the offer, which means they are hired, or declines it. Candidates can withdraw at any point before hiring.",
+    "states": [
+      { "id": "applied", "aliases": ["submitted", "new"] },
+      { "id": "screening", "aliases": ["under_review", "screened"] },
+      { "id": "interview", "aliases": ["interviewing", "interview_scheduled"] },
+      { "id": "offer", "aliases": ["offer_made", "offered", "offer_extended"] },
+      { "id": "hired", "aliases": ["accepted"] },
+      { "id": "rejected" },
+      { "id": "withdrawn" }
+    ],
+    "transitions": [
+      ["applied", "screening"],
+      ["screening", "interview"],
+      ["screening", "rejected"],
+      ["interview", "offer"],
+      ["offer", "hired"],
+      ["interview", "withdrawn"]
+    ]
+  }
+]
