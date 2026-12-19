@@ -11,6 +11,15 @@ updates:
     groups:
       frontend:
         patterns: ["*"]
+    # Major versions of the toolchain wait until eslint-config-next supports them;
+    # @types/node follows the Node.js version used in CI and the Docker image.
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
