@@ -1,0 +1,228 @@
+"""The ``blueprint`` command-line interface.
+
+The CLI is a thin layer over the engine. Its main use is automation: for
+example ``blueprint validate specs/*.json`` exits with status 1 when a spec
+has errors, so it can guard a CI pipeline.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Annotated, Any
+
+import typer
+from pydantic import ValidationError
+from rich.console import Console
+from rich.table import Table
+
+from blueprint import __version__
+from blueprint.engine import (
+    SimulationInputError,
+    Step,
+    ValidationReport,
+    diff_specs,
+    generate_scenarios,
+    simulate,
+    to_mermaid,
+    validate_document,
+)
+from blueprint.spec import WorkflowSpec
+from blueprint.spec.files import SpecFileError, load_spec, read_document
+
+app = typer.Typer(
+    help="Blueprint: specification-driven development for humans and AI coding agents.",
+    no_args_is_help=True,
+    add_completion=False,
+)
+console = Console()
+errors = Console(stderr=True)
+
+SpecPath = Annotated[Path, typer.Argument(help="Path to a specification JSON file.")]
+JsonFlag = Annotated[bool, typer.Option("--json", help="Print machine-readable JSON.")]
+
+_STYLES = {"error": "bold red", "warning": "yellow", "info": "cyan"}
+
+
+def _version(value: bool) -> None:
+    if value:
+        console.print(f"blueprint {__version__}")
+        raise typer.Exit
+
+
+@app.callback()
+def main(
+    version: Annotated[
+        bool, typer.Option("--version", callback=_version, is_eager=True, help="Show the version.")
+    ] = False,
+) -> None:
+    """Blueprint: specification-driven development for humans and AI coding agents."""
+
+
+@app.command()
+def validate(
+    paths: Annotated[list[Path], typer.Argument(help="One or more specification files.")],
+    strict: Annotated[bool, typer.Option(help="Treat warnings as failures too.")] = False,
+    as_json: JsonFlag = False,
+) -> None:
+    """Check specifications and report every problem found."""
+    failed = False
+    reports: dict[str, Any] = {}
+    for path in paths:
+        report = validate_document(_read(path))[1]
+        failed |= not report.valid or (strict and report.warnings > 0)
+        if as_json:
+            reports[str(path)] = report.model_dump(mode="json")
+        else:
+            _print_report(path, report)
+    if as_json:
+        console.print_json(data=reports)
+    if failed:
+        raise typer.Exit(1)
+
+
+@app.command(name="simulate")
+def simulate_command(
+    path: SpecPath,
+    events: Annotated[
+        str, typer.Option("--events", "-e", help="Comma-separated events, e.g. 'pay,ship'.")
+    ] = "",
+    steps_file: Annotated[
+        Path | None,
+        typer.Option("--steps", help='JSON file with steps: [{"event": ..., "data": {...}}].'),
+    ] = None,
+    context: Annotated[
+        str, typer.Option(help="Initial values as JSON, e.g. '{\"order_total\": 50}'.")
+    ] = "{}",
+    as_json: JsonFlag = False,
+) -> None:
+    """Run a sequence of events through a specification."""
+    spec = _load(path)
+    try:
+        if steps_file is not None:
+            raw_steps = json.loads(steps_file.read_text(encoding="utf-8"))
+            steps = [Step.model_validate(item) for item in raw_steps]
+        else:
+            steps = [Step(event=name.strip()) for name in events.split(",") if name.strip()]
+        result = simulate(spec, steps, json.loads(context))
+    except (OSError, json.JSONDecodeError, ValidationError, SimulationInputError) as error:
+        errors.print(f"[red]Invalid simulation input:[/red] {error}")
+        raise typer.Exit(2) from error
+
+    if as_json:
+        console.print_json(result.model_dump_json())
+    else:
+        table = Table(title=f"Simulation of {spec.name}", show_lines=False)
+        for column in ("#", "event", "from", "to", "result"):
+            table.add_column(column)
+        for step in result.steps:
+            outcome = "[green]ok[/green]" if step.accepted else f"[red]{step.reason}[/red]"
+            table.add_row(str(step.index + 1), step.event, step.source, step.target or "-", outcome)
+        console.print(table)
+        for violation in result.violations:
+            console.print(
+                f"[yellow]rule violated in '{violation.state}':[/yellow] {violation.message}"
+            )
+        style = "green" if result.status == "completed" else "red"
+        console.print(
+            f"[{style}]{result.message}[/{style}] Final state: [bold]{result.final_state}"
+        )
+        if result.available:
+            names = ", ".join(sorted({a.event for a in result.available if a.enabled}))
+            console.print(f"Next possible events: {names or 'none (all guards are false)'}")
+    if result.status != "completed":
+        raise typer.Exit(1)
+
+
+@app.command()
+def scenarios(path: SpecPath, as_json: JsonFlag = False) -> None:
+    """Generate test scenarios that cover every transition."""
+    suite = generate_scenarios(_load(path))
+    if as_json:
+        console.print_json(suite.model_dump_json())
+        return
+    console.print(f"[bold]{suite.covered}/{suite.total}[/bold] transitions covered")
+    for scenario in suite.scenarios:
+        console.print(f"\n[bold]{scenario.name}[/bold]")
+        for number, step in enumerate(scenario.steps, start=1):
+            guard = f"  [dim]requires {step.guard}[/dim]" if step.guard else ""
+            console.print(f"  {number}. {step.event}: {step.source} -> {step.target}{guard}")
+    if suite.uncovered:
+        console.print(f"\n[yellow]Unreachable transitions:[/yellow] {', '.join(suite.uncovered)}")
+
+
+@app.command()
+def mermaid(
+    path: SpecPath,
+    guards: Annotated[bool, typer.Option(help="Show guards on transition labels.")] = True,
+) -> None:
+    """Print the specification as a Mermaid state diagram."""
+    print(to_mermaid(_load(path), show_guards=guards), end="")  # plain text, no Rich markup
+
+
+@app.command()
+def diff(
+    before: Annotated[Path, typer.Argument(help="The older specification.")],
+    after: Annotated[Path, typer.Argument(help="The newer specification.")],
+    as_json: JsonFlag = False,
+) -> None:
+    """Show what changed between two versions of a specification."""
+    result = diff_specs(_load(before), _load(after))
+    if as_json:
+        console.print_json(result.model_dump_json())
+    else:
+        console.print(result.summary())
+
+
+@app.command()
+def schema() -> None:
+    """Print the JSON Schema of the specification format."""
+    print(json.dumps(WorkflowSpec.model_json_schema(), indent=2))
+
+
+# --------------------------------------------------------------------------- #
+# Helpers
+# --------------------------------------------------------------------------- #
+
+
+def _read(path: Path) -> dict[str, Any]:
+    try:
+        return read_document(path)
+    except SpecFileError as error:
+        errors.print(f"[red]{error}[/red]")
+        raise typer.Exit(2) from error
+
+
+def _load(path: Path) -> WorkflowSpec:
+    try:
+        return load_spec(path)
+    except SpecFileError as error:
+        errors.print(f"[red]{error}[/red]")
+        raise typer.Exit(2) from error
+    except ValidationError as error:
+        errors.print(
+            f"[red]{path} does not match the Blueprint format.[/red] Run `blueprint "
+            f"validate {path}` for details."
+        )
+        raise typer.Exit(2) from error
+
+
+def _print_report(path: Path, report: ValidationReport) -> None:
+    if not report.issues:
+        console.print(f"[green]✓[/green] {path} is valid")
+        return
+    verdict = "[green]valid[/green]" if report.valid else "[red]invalid[/red]"
+    console.print(
+        f"{path} is {verdict}: {report.errors} error(s), {report.warnings} warning(s), "
+        f"{report.infos} note(s)"
+    )
+    table = Table(show_header=True, header_style="bold", box=None, pad_edge=False)
+    table.add_column("severity")
+    table.add_column("code", no_wrap=True)
+    table.add_column("where", no_wrap=True)
+    table.add_column("message")
+    for issue in report.issues:
+        message = issue.message + (f"\n[dim]{issue.hint}[/dim]" if issue.hint else "")
+        style = _STYLES[issue.severity]
+        table.add_row(f"[{style}]{issue.severity}[/{style}]", issue.code, issue.path, message)
+    console.print(table)

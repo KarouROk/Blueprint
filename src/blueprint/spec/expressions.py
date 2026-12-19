@@ -192,7 +192,6 @@ def _check_comparison(
     if type(op) in _ORDERING and (left_type, right_type) != ("number", "number"):
         raise ExpressionError(
             f"ordering comparisons need numbers, got {left_type} and {right_type}"
-            f" in '{ast.unparse(lhs)} ... {ast.unparse(rhs)}'"
         )
     if left_type != right_type:
         raise ExpressionError(f"cannot compare {left_type} with {right_type}")
