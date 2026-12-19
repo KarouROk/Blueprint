@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -21,6 +22,22 @@ class Settings(BaseSettings):
 
     ui_dir: Path | None = None
     """Built frontend to serve at '/'. Defaults to frontend/dist when it exists."""
+
+    llm_base_url: str = "https://api.openai.com/v1"
+    """Any OpenAI-compatible endpoint: a hosted provider, Ollama, LM Studio, vLLM..."""
+
+    llm_model: str | None = None
+    """Model name. The assistant stays disabled until this is set."""
+
+    llm_api_key: SecretStr | None = None
+    """API key, if the endpoint needs one. Never logged or returned by the API."""
+
+    llm_timeout: float = 120.0
+    llm_json_mode: bool = True
+    """Ask for JSON output (response_format). Turn off for servers that reject it."""
+
+    llm_max_attempts: int = 3
+    """How many draft/repair rounds the assistant may use."""
 
     def resolved_ui_dir(self) -> Path | None:
         candidate = self.ui_dir or Path("frontend/dist")

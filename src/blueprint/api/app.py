@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from blueprint import __version__
 from blueprint.api.routes import router
+from blueprint.assistant import ChatModel, model_from_settings
 from blueprint.settings import Settings
 from blueprint.workspace import Workspace
 
@@ -23,7 +24,7 @@ _CONTENT_SECURITY_POLICY = (
 )
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, chat_model: ChatModel | None = None) -> FastAPI:
     """Build the API (and, if it has been built, the web editor) for a workspace."""
     settings = settings or Settings()
     app = FastAPI(
@@ -33,6 +34,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.workspace = Workspace(settings.workspace)
+    app.state.chat_model = chat_model or model_from_settings(settings)
 
     app.add_middleware(
         CORSMiddleware,

@@ -219,6 +219,53 @@ def mcp(
     create_mcp_server(Workspace(workspace)).run()
 
 
+@app.command()
+def generate(
+    requirements: Annotated[str, typer.Argument(help="What the workflow should do, in prose.")],
+    base: Annotated[
+        Path | None, typer.Option("--from", help="Refine this existing spec instead.")
+    ] = None,
+    out: Annotated[Path | None, typer.Option(help="Where to write the accepted spec.")] = None,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Save without asking.")] = False,
+) -> None:
+    """Draft a specification with the configured language model, then review it."""
+    from blueprint.assistant import LLMError, generate_spec, model_from_settings
+    from blueprint.settings import Settings
+
+    settings = Settings()
+    model = model_from_settings(settings)
+    if model is None:
+        errors.print("[red]No model configured.[/red] Set BLUEPRINT_LLM_MODEL (see .env.example).")
+        raise typer.Exit(2)
+    base_spec = _load(base) if base else None
+    with console.status(f"Drafting with {model.name}..."):
+        try:
+            result = generate_spec(
+                model,
+                requirements,
+                base_spec=base_spec,
+                max_attempts=settings.llm_max_attempts,
+            )
+        except LLMError as error:
+            errors.print(f"[red]{error}[/red]")
+            raise typer.Exit(1) from error
+
+    rounds = ", ".join(f"#{a.number}: {a.errors}E/{a.warnings}W" for a in result.attempts)
+    console.print(f"Attempts: {rounds}")
+    if result.diff_summary:
+        console.print(f"Changes: {result.diff_summary}")
+    if result.spec is None:
+        _print_report(Path("draft"), result.report)
+        errors.print("[red]The model did not produce a usable specification.[/red]")
+        raise typer.Exit(1)
+    _print_report(Path(f"{result.spec.id}.json"), result.report)
+    target = out or Path("specs") / f"{result.spec.id}.json"
+    if yes or typer.confirm(f"Save to {target}?", default=False):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(result.spec.to_json(), encoding="utf-8")
+        console.print(f"[green]Saved {target}[/green]")
+
+
 # --------------------------------------------------------------------------- #
 # Helpers
 # --------------------------------------------------------------------------- #

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, 
 from pydantic import BaseModel, Field
 
 from blueprint import __version__
+from blueprint.assistant import ChatModel, GenerationResult, LLMError, generate_spec
 from blueprint.engine import (
     ScenarioSuite,
     SimulationInputError,
@@ -141,3 +142,42 @@ def export_mermaid(spec: WorkflowSpec) -> MermaidResult:
 @router.post("/diff")
 def diff(request: DiffRequest) -> SpecDiff:
     return diff_specs(request.before, request.after)
+
+
+class AssistantStatus(BaseModel):
+    enabled: bool
+    model: str | None = None
+
+
+class GenerateRequest(BaseModel):
+    requirements: str = Field(min_length=1, max_length=8000)
+    base_spec: WorkflowSpec | None = None
+    feedback: str = Field(default="", max_length=4000)
+
+
+@router.get("/assistant")
+def assistant_status(request: Request) -> AssistantStatus:
+    model: ChatModel | None = request.app.state.chat_model
+    return AssistantStatus(enabled=model is not None, model=model.name if model else None)
+
+
+@router.post("/assistant/generate")
+def assistant_generate(body: GenerateRequest, request: Request) -> GenerationResult:
+    """Draft or refine a spec with the configured model. The result is a proposal: the
+    client shows it to a person, who decides whether to apply and save it."""
+    model: ChatModel | None = request.app.state.chat_model
+    if model is None:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "The assistant is not configured. Set BLUEPRINT_LLM_MODEL (and an endpoint/key).",
+        )
+    try:
+        return generate_spec(
+            model,
+            body.requirements,
+            base_spec=body.base_spec,
+            feedback=body.feedback,
+            max_attempts=request.app.state.settings.llm_max_attempts,
+        )
+    except LLMError as error:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(error)) from error
