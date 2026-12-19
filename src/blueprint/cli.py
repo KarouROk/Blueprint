@@ -206,6 +206,19 @@ def serve(
     uvicorn.run(create_app(settings), host=host, port=port, log_level="warning")
 
 
+@app.command()
+def mcp(
+    workspace: Annotated[Path, typer.Option(help="Folder with specification files.")] = Path(
+        "specs"
+    ),
+) -> None:
+    """Run the MCP server over stdio so coding agents can use Blueprint's tools."""
+    from blueprint.mcp_server import create_mcp_server
+    from blueprint.workspace import Workspace
+
+    create_mcp_server(Workspace(workspace)).run()
+
+
 # --------------------------------------------------------------------------- #
 # Helpers
 # --------------------------------------------------------------------------- #
