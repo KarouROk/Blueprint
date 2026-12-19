@@ -18,6 +18,10 @@ The idea is simple: give developers and coding agents something more reliable th
 
 The first example will be an order and refund workflow. The longer-term direction also includes decision tables and other kinds of structured business rules.
 
+**Why Blueprint ?**
+
+AI coding agents struggle when business logic is buried in scattered docs or long, ambiguous prompts—often resulting in hallucinated edge cases, broken workflows, and duplicated rules across your codebase. Blueprint solves this by giving both humans and AI agents a single, deterministic source of truth. Instead of hoping an LLM remembers your system's constraints, you define explicit actors, states, and transitions in a structured specification, validate the logic with deterministic Python code before writing application logic, and expose those verified rules directly to your coding agents via APIs and MCP.
+
 ## How it fits together
 
 ```text
