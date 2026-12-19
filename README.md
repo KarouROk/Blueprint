@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/KarouROk/Blueprint/actions/workflows/ci.yml/badge.svg)](https://github.com/KarouROk/Blueprint/actions/workflows/ci.yml)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-1c3fa8)
-[![License: MIT](https://img.shields.io/badge/license-MIT-1c3fa8)](LICENSE)
+[![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial-1c3fa8)](LICENSE)
 
 **An AI engineering workbench for specification-driven development.**
 
@@ -217,4 +217,15 @@ states are next. See [docs/roadmap.md](docs/roadmap.md).
 
 ## License
 
-[MIT](LICENSE) © Karan Yadav
+Copyright © 2026 Karan Yadav. Blueprint is source-available under the
+[PolyForm Noncommercial License 1.0.0](LICENSE).
+
+- **Free for noncommercial use.** Personal projects, study, research, hobby work,
+  and use by schools, charities, public research and government bodies are all
+  allowed. You can modify the code and share it under the same terms.
+- **Commercial use needs a paid license.** If a company uses Blueprint, or anyone
+  uses it to make money (in a product, a paid service, internal business tools or
+  client work), get a commercial license first.
+
+For a commercial license, contact me through my
+[GitHub profile](https://github.com/KarouROk).
