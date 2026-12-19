@@ -41,7 +41,7 @@ whether it is correct. That is the engine's job.
 - **Test scenarios.** Paths through the workflow that cover every reachable
   transition, ready to turn into tests.
 - **Visual editor.** Build workflows as a graph, with live validation, a step-by-step
-  simulator on the canvas, layouts, undo and redo, and export.
+  simulator on the canvas, layouts, undo and redo, export, and light and dark themes.
 - **MCP server.** Lets coding agents list, read, validate, simulate and save
   specifications, and refuses to save one that has errors.
 - **AI assistant.** A LangGraph loop drafts a specification from plain English, then

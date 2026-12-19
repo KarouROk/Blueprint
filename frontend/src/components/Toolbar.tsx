@@ -1,4 +1,5 @@
 import type { SpecSummary } from '@/lib/types';
+import { ThemeToggle } from './ThemeToggle';
 
 interface ToolbarProps {
   specs: SpecSummary[];
@@ -58,6 +59,7 @@ export function Toolbar(props: ToolbarProps) {
         <button type="button" className="is-quiet" onClick={props.onDelete} disabled={!currentId || unsavedNew}>
           Delete
         </button>
+        <ThemeToggle />
       </div>
 
       <p className={`toolbar-message${message?.tone === 'error' ? ' is-error' : ''}`} role="status">

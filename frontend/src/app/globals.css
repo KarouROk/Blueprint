@@ -1,7 +1,8 @@
 /*
  * Blueprint editor: royal blue and white.
  * The panels are white paper with royal blue ink; the canvas is a royal blue
- * drafting sheet with white ink, like a blueprint.
+ * drafting sheet with white ink, like a blueprint. The dark theme turns the
+ * panels into deep navy and leaves the canvas as it is.
  */
 
 :root {
@@ -27,6 +28,27 @@
   --font-ui: 'Roboto', system-ui, sans-serif;
   --font-display: 'Roboto', system-ui, sans-serif;
   --font-code: 'Roboto Mono', ui-monospace, monospace;
+}
+
+/* Dark panels: deep navy with pale blue ink. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --paper: #101b3d;
+  --paper-deep: #0b1431;
+  --well: #16244f;
+  --ink: #dfe7ff;
+  --ink-soft: rgba(223, 231, 255, 0.8);
+  --ink-dim: rgba(223, 231, 255, 0.62);
+  --ink-faint: rgba(223, 231, 255, 0.34);
+  --rule: rgba(223, 231, 255, 0.12);
+  --rule-strong: rgba(223, 231, 255, 0.26);
+  --highlight: #7da2ff;
+  --go: #5fd9a5;
+  --pencil: #ff8a7d;
+  --amber: #f5c451;
+  --on-ink: #0b1431;
+  --ink-strong: #ffffff;
 }
 
 /* The canvas: a royal blue sheet drawn in white. */
@@ -235,6 +257,12 @@ input[type='checkbox'] {
   color: var(--ink);
 }
 
+/* Keep React Flow's own background off so the sheet stays royal blue in both themes. */
+.canvas .react-flow {
+  --xy-background-color: transparent;
+  background: transparent;
+}
+
 .markers {
   position: absolute;
   width: 0;
@@ -297,6 +325,23 @@ input[type='checkbox'] {
 .toolbar-actions {
   display: flex;
   gap: 6px;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  padding: 0;
+}
+
+.theme-toggle svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
 }
 
 .toolbar-message {
@@ -1038,7 +1083,7 @@ button.icon-button:hover:not(:disabled) {
   padding: 2px 8px;
   border-radius: 10px;
   background: var(--go);
-  color: #ffffff;
+  color: var(--on-ink);
   font-size: 12px;
   font-weight: 500;
 }
