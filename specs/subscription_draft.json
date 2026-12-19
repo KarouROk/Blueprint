@@ -1,0 +1,43 @@
+{
+  "id": "subscription_draft",
+  "name": "Subscription billing (draft)",
+  "description": "A first draft of a SaaS subscription lifecycle. It intentionally contains modelling mistakes so you can see what the validator catches.",
+  "initial_state": "trial",
+  "states": [
+    { "id": "trial", "name": "Trial" },
+    { "id": "active", "name": "Active" },
+    { "id": "past_due", "name": "Past due" },
+    { "id": "suspended", "name": "Suspended", "description": "Nothing leads out of this state yet." },
+    { "id": "paused", "name": "Paused", "description": "Nothing leads into this state." },
+    { "id": "cancelled", "name": "Cancelled", "terminal": true },
+    { "id": "churned", "name": "Churned", "terminal": true }
+  ],
+  "events": [
+    { "id": "subscribe" },
+    { "id": "payment_failed" },
+    { "id": "payment_succeeded" },
+    { "id": "grace_period_ended" },
+    { "id": "cancel" },
+    { "id": "reactivate" },
+    { "id": "resume" },
+    { "id": "refund" }
+  ],
+  "transitions": [
+    { "id": "convert_trial", "source": "trial", "target": "active", "event": "subscribe", "actor": "customer" },
+    { "id": "end_trial", "source": "trial", "target": "churned", "event": "trial_expired" },
+    { "id": "fail_renewal", "source": "active", "target": "past_due", "event": "payment_failed", "actor": "billing" },
+    { "id": "recover_payment", "source": "past_due", "target": "active", "event": "payment_succeeded", "actor": "billing", "guard": "retries < \"3\"" },
+    { "id": "suspend", "source": "past_due", "target": "suspended", "event": "grace_period_ended", "actor": "billing" },
+    { "id": "cancel_subscription", "source": "active", "target": "cancelled", "event": "cancel", "actor": "customer" },
+    { "id": "cancel_and_churn", "source": "active", "target": "churned", "event": "cancel", "actor": "customer" },
+    { "id": "reactivate", "source": "cancelled", "target": "active", "event": "reactivate", "actor": "customer" },
+    { "id": "resume", "source": "paused", "target": "active", "event": "resume", "actor": "customr" }
+  ],
+  "actors": [
+    { "id": "customer", "name": "Customer" },
+    { "id": "billing", "name": "Billing system" }
+  ],
+  "variables": [
+    { "id": "retries", "type": "number", "default": 0 }
+  ]
+}
