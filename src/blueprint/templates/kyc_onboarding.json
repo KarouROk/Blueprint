@@ -1,0 +1,228 @@
+{
+  "id": "kyc_onboarding",
+  "name": "Customer onboarding (KYC)",
+  "version": "1.0.0",
+  "description": "Know-your-customer checks for a new financial account: identity documents, automated screening and manual review.",
+  "initial_state": "applied",
+  "states": [
+    {
+      "id": "applied",
+      "name": "Applied",
+      "description": "The customer filled in the application."
+    },
+    {
+      "id": "documents_submitted",
+      "name": "Documents submitted",
+      "description": "Identity documents were uploaded."
+    },
+    {
+      "id": "screening",
+      "name": "Screening",
+      "description": "Sanctions, PEP and fraud checks are running."
+    },
+    {
+      "id": "manual_review",
+      "name": "Manual review",
+      "description": "A compliance officer reviews a flagged application."
+    },
+    {
+      "id": "more_info_needed",
+      "name": "More info needed",
+      "description": "Compliance asked the customer for another document."
+    },
+    {
+      "id": "approved",
+      "name": "Approved",
+      "description": "The account is open.",
+      "terminal": true
+    },
+    {
+      "id": "declined",
+      "name": "Declined",
+      "description": "The application was refused.",
+      "terminal": true
+    },
+    {
+      "id": "expired",
+      "name": "Expired",
+      "description": "The customer never finished the application.",
+      "terminal": true
+    }
+  ],
+  "events": [
+    {
+      "id": "upload_documents",
+      "description": "The customer uploads identity documents."
+    },
+    {
+      "id": "start_screening",
+      "description": "The documents pass basic checks and screening starts."
+    },
+    {
+      "id": "screening_passed",
+      "description": "Automated screening finds nothing."
+    },
+    {
+      "id": "screening_flagged",
+      "description": "Automated screening raises a flag."
+    },
+    {
+      "id": "approve",
+      "description": "Compliance approves."
+    },
+    {
+      "id": "decline",
+      "description": "Compliance declines."
+    },
+    {
+      "id": "request_info",
+      "description": "Compliance asks for more information."
+    },
+    {
+      "id": "timeout",
+      "description": "The application has been inactive too long."
+    }
+  ],
+  "actors": [
+    {
+      "id": "customer",
+      "name": "Customer"
+    },
+    {
+      "id": "screening_service",
+      "name": "Screening service"
+    },
+    {
+      "id": "compliance_officer",
+      "name": "Compliance officer"
+    },
+    {
+      "id": "scheduler",
+      "name": "Scheduler"
+    }
+  ],
+  "variables": [
+    {
+      "id": "risk_score",
+      "type": "number",
+      "default": 0,
+      "description": "Score from 0 to 100 given by the screening service."
+    },
+    {
+      "id": "days_inactive",
+      "type": "number",
+      "default": 0,
+      "description": "Days since the customer last acted."
+    },
+    {
+      "id": "country",
+      "type": "string",
+      "default": "CH",
+      "description": "Country of residence, ISO code."
+    }
+  ],
+  "transitions": [
+    {
+      "id": "upload",
+      "source": "applied",
+      "target": "documents_submitted",
+      "event": "upload_documents",
+      "actor": "customer"
+    },
+    {
+      "id": "begin_screening",
+      "source": "documents_submitted",
+      "target": "screening",
+      "event": "start_screening",
+      "actor": "screening_service"
+    },
+    {
+      "id": "auto_approve",
+      "source": "screening",
+      "target": "approved",
+      "event": "screening_passed",
+      "actor": "screening_service",
+      "guard": "risk_score < 30",
+      "description": "Low-risk customers are approved without a manual review."
+    },
+    {
+      "id": "flag_for_review",
+      "source": "screening",
+      "target": "manual_review",
+      "event": "screening_flagged",
+      "actor": "screening_service"
+    },
+    {
+      "id": "review_passed",
+      "source": "screening",
+      "target": "manual_review",
+      "event": "screening_passed",
+      "actor": "screening_service",
+      "guard": "risk_score >= 30",
+      "description": "Medium and high risk always get a human review."
+    },
+    {
+      "id": "officer_approves",
+      "source": "manual_review",
+      "target": "approved",
+      "event": "approve",
+      "actor": "compliance_officer",
+      "guard": "risk_score < 80"
+    },
+    {
+      "id": "officer_declines",
+      "source": "manual_review",
+      "target": "declined",
+      "event": "decline",
+      "actor": "compliance_officer"
+    },
+    {
+      "id": "ask_for_info",
+      "source": "manual_review",
+      "target": "more_info_needed",
+      "event": "request_info",
+      "actor": "compliance_officer"
+    },
+    {
+      "id": "info_provided",
+      "source": "more_info_needed",
+      "target": "manual_review",
+      "event": "upload_documents",
+      "actor": "customer"
+    },
+    {
+      "id": "expire_application",
+      "source": "applied",
+      "target": "expired",
+      "event": "timeout",
+      "actor": "scheduler",
+      "guard": "days_inactive > 30"
+    },
+    {
+      "id": "expire_waiting",
+      "source": "more_info_needed",
+      "target": "expired",
+      "event": "timeout",
+      "actor": "scheduler",
+      "guard": "days_inactive > 30"
+    }
+  ],
+  "rules": [
+    {
+      "id": "approved_below_risk_limit",
+      "condition": "risk_score < 80",
+      "states": [
+        "approved"
+      ],
+      "description": "No account is opened for very high-risk customers."
+    },
+    {
+      "id": "no_sanctioned_countries",
+      "condition": "not (country in [\"KP\", \"IR\", \"SY\"])",
+      "states": [
+        "approved"
+      ],
+      "description": "Residents of sanctioned countries cannot open an account."
+    }
+  ]
+}

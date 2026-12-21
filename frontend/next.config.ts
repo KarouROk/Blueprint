@@ -3,6 +3,8 @@ import type { NextConfig } from 'next';
 const config: NextConfig = {
   // Build a static site (frontend/out) that `blueprint serve` hosts next to its API.
   output: 'export',
+  // Every page is a folder with an index.html, which `blueprint serve` (and any static host) serves as is.
+  trailingSlash: true,
 };
 
 // A static export has no server of its own, so `next dev` forwards API calls to `blueprint serve`.

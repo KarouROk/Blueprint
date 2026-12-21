@@ -1,0 +1,214 @@
+{
+  "id": "purchase_approval",
+  "name": "Purchase approval",
+  "version": "1.0.0",
+  "description": "An internal purchase request that needs a manager's approval, and finance's above a spending threshold.",
+  "initial_state": "draft",
+  "states": [
+    {
+      "id": "draft",
+      "name": "Draft",
+      "description": "The requester is writing the request."
+    },
+    {
+      "id": "manager_review",
+      "name": "Manager review",
+      "description": "The requester's manager checks the need and the budget."
+    },
+    {
+      "id": "finance_review",
+      "name": "Finance review",
+      "description": "Finance reviews requests above the threshold."
+    },
+    {
+      "id": "changes_requested",
+      "name": "Changes requested",
+      "description": "A reviewer sent the request back with comments."
+    },
+    {
+      "id": "approved",
+      "name": "Approved",
+      "description": "The request can be turned into a purchase order."
+    },
+    {
+      "id": "ordered",
+      "name": "Ordered",
+      "description": "Procurement placed the order with the supplier.",
+      "terminal": true
+    },
+    {
+      "id": "rejected",
+      "name": "Rejected",
+      "description": "The request was turned down.",
+      "terminal": true
+    },
+    {
+      "id": "withdrawn",
+      "name": "Withdrawn",
+      "description": "The requester no longer needs the purchase.",
+      "terminal": true
+    }
+  ],
+  "events": [
+    {
+      "id": "submit",
+      "description": "The requester submits the request."
+    },
+    {
+      "id": "approve",
+      "description": "A reviewer approves."
+    },
+    {
+      "id": "reject",
+      "description": "A reviewer rejects."
+    },
+    {
+      "id": "request_changes",
+      "description": "A reviewer asks for changes."
+    },
+    {
+      "id": "withdraw",
+      "description": "The requester withdraws the request."
+    },
+    {
+      "id": "place_order",
+      "description": "Procurement places the order."
+    }
+  ],
+  "actors": [
+    {
+      "id": "requester",
+      "name": "Requester"
+    },
+    {
+      "id": "manager",
+      "name": "Manager"
+    },
+    {
+      "id": "finance",
+      "name": "Finance"
+    },
+    {
+      "id": "procurement",
+      "name": "Procurement"
+    }
+  ],
+  "variables": [
+    {
+      "id": "amount",
+      "type": "number",
+      "default": 0,
+      "description": "Total amount of the request, in CHF."
+    },
+    {
+      "id": "budget_remaining",
+      "type": "number",
+      "default": 0,
+      "description": "What is left in the team's budget, in CHF."
+    }
+  ],
+  "transitions": [
+    {
+      "id": "submit_request",
+      "source": "draft",
+      "target": "manager_review",
+      "event": "submit",
+      "actor": "requester",
+      "guard": "amount > 0"
+    },
+    {
+      "id": "resubmit_request",
+      "source": "changes_requested",
+      "target": "manager_review",
+      "event": "submit",
+      "actor": "requester",
+      "guard": "amount > 0"
+    },
+    {
+      "id": "manager_approves_small",
+      "source": "manager_review",
+      "target": "approved",
+      "event": "approve",
+      "actor": "manager",
+      "guard": "amount <= 5000",
+      "description": "Requests up to CHF 5,000 only need the manager."
+    },
+    {
+      "id": "manager_escalates",
+      "source": "manager_review",
+      "target": "finance_review",
+      "event": "approve",
+      "actor": "manager",
+      "guard": "amount > 5000",
+      "description": "Larger requests also go to finance."
+    },
+    {
+      "id": "manager_rejects",
+      "source": "manager_review",
+      "target": "rejected",
+      "event": "reject",
+      "actor": "manager"
+    },
+    {
+      "id": "manager_requests_changes",
+      "source": "manager_review",
+      "target": "changes_requested",
+      "event": "request_changes",
+      "actor": "manager"
+    },
+    {
+      "id": "finance_approves",
+      "source": "finance_review",
+      "target": "approved",
+      "event": "approve",
+      "actor": "finance",
+      "guard": "amount <= budget_remaining"
+    },
+    {
+      "id": "finance_rejects",
+      "source": "finance_review",
+      "target": "rejected",
+      "event": "reject",
+      "actor": "finance"
+    },
+    {
+      "id": "finance_requests_changes",
+      "source": "finance_review",
+      "target": "changes_requested",
+      "event": "request_changes",
+      "actor": "finance"
+    },
+    {
+      "id": "withdraw_draft",
+      "source": "draft",
+      "target": "withdrawn",
+      "event": "withdraw",
+      "actor": "requester"
+    },
+    {
+      "id": "withdraw_changes",
+      "source": "changes_requested",
+      "target": "withdrawn",
+      "event": "withdraw",
+      "actor": "requester"
+    },
+    {
+      "id": "order",
+      "source": "approved",
+      "target": "ordered",
+      "event": "place_order",
+      "actor": "procurement"
+    }
+  ],
+  "rules": [
+    {
+      "id": "approved_within_budget",
+      "condition": "amount <= budget_remaining",
+      "states": [
+        "approved",
+        "ordered"
+      ],
+      "description": "Nothing is approved beyond the remaining budget."
+    }
+  ]
+}

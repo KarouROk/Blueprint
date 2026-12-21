@@ -93,6 +93,25 @@ export interface SpecSummary {
   errors: number;
   warnings: number;
   readable: boolean;
+  updated_at?: string | null;
+  preview?: Preview | null;
+}
+
+/** A thumbnail sketch of a workflow: positions in the unit square. */
+export interface Preview {
+  nodes: { x: number; y: number; initial: boolean; terminal: boolean }[];
+  edges: [number, number][];
+}
+
+export interface TemplateSummary {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  states: number;
+  transitions: number;
+  actors: string[];
+  preview: Preview;
 }
 
 export interface Step {

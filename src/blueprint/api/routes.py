@@ -25,6 +25,12 @@ from blueprint.engine import (
 )
 from blueprint.engine.simulation import MAX_STEPS
 from blueprint.spec import Value, WorkflowSpec
+from blueprint.templates import (
+    TemplateNotFoundError,
+    TemplateSummary,
+    get_template,
+    list_templates,
+)
 from blueprint.workspace import (
     InvalidSpecIdError,
     SpecNotFoundError,
@@ -113,6 +119,21 @@ def delete_spec(spec_id: str, workspace: WorkspaceDep) -> Response:
     except SpecNotFoundError as error:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(error)) from error
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/templates")
+def templates() -> list[TemplateSummary]:
+    return list_templates()
+
+
+@router.get("/templates/{template_id}")
+def template(template_id: str) -> WorkflowSpec:
+    try:
+        return get_template(template_id)
+    except TemplateNotFoundError as error:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, f"template '{template_id}' does not exist"
+        ) from error
 
 
 @router.post("/validate")

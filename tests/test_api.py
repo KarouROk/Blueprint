@@ -4,28 +4,13 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import shutil
 from pathlib import Path
 from typing import Any
 
-import pytest
 from fastapi.testclient import TestClient
 
 from blueprint.api import create_app
 from blueprint.settings import Settings
-from tests.conftest import SPECS_DIR
-
-
-@pytest.fixture
-def workspace(tmp_path: Path) -> Path:
-    shutil.copy(SPECS_DIR / "order_refund.json", tmp_path)
-    return tmp_path
-
-
-@pytest.fixture
-def client(workspace: Path) -> TestClient:
-    settings = Settings(workspace=workspace, ui_dir=workspace / "no-ui", max_request_bytes=200_000)
-    return TestClient(create_app(settings))
 
 
 def test_health_and_security_headers(client: TestClient) -> None:
@@ -38,6 +23,8 @@ def test_health_and_security_headers(client: TestClient) -> None:
 def test_list_and_get_specs(client: TestClient) -> None:
     [summary] = client.get("/api/specs").json()
     assert summary["id"] == "order_refund"
+    assert summary["updated_at"]
+    assert len(summary["preview"]["nodes"]) == summary["states"]
     spec = client.get("/api/specs/order_refund").json()
     assert spec["initial_state"] == "pending_payment"
     assert client.get("/api/specs/missing").status_code == 404

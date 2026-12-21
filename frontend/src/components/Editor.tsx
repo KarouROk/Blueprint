@@ -1,6 +1,7 @@
 'use client';
 
 import { ReactFlowProvider } from '@xyflow/react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFeedback } from '@/components/Feedback';
 import { api } from '@/lib/api';
@@ -15,7 +16,7 @@ import { ExportPanel } from '@/panels/ExportPanel';
 import { Inspector } from '@/panels/Inspector';
 import { ProblemsPanel } from '@/panels/ProblemsPanel';
 import { SimulatorPanel } from '@/panels/SimulatorPanel';
-import { createSpec } from '@/lib/spec';
+import { createSpec, toIdentifier, uniqueId } from '@/lib/spec';
 import type { SpecSummary, WorkflowSpec } from '@/lib/types';
 
 type Tab = 'inspect' | 'problems' | 'simulate' | 'assistant' | 'export';
@@ -53,34 +54,94 @@ export function Editor() {
     [load, resetSimulation],
   );
 
+  const router = useRouter();
+  const params = useSearchParams();
+
+  // Keep the address bar pointing at what is open, so a reload or a shared link reopens it.
+  // Next.js reports our own replaceState calls as new search params; remembering the
+  // query we wrote lets the loader below tell them apart from real navigation.
+  const ownQuery = useRef<string | null>(null);
+  const remember = useCallback((id: string | null) => {
+    const query = id ? `spec=${encodeURIComponent(id)}` : '';
+    ownQuery.current = query;
+    window.history.replaceState(null, '', query ? `/app/editor/?${query}` : '/app/editor/');
+  }, []);
+
   const open = useCallback(
     async (id: string) => {
       try {
         show(await api.getSpec(id), true);
         localStorage.setItem(LAST_SPEC_KEY, id);
+        remember(id);
       } catch (error) {
         flash((error as Error).message, 'error');
       }
     },
-    [show, flash],
+    [show, flash, remember],
   );
 
+  const query = params.toString();
+
   useEffect(() => {
-    api
-      .listSpecs()
-      .then((list) => {
+    if (query === ownQuery.current) return;
+    const search = new URLSearchParams(query);
+    const specParam = search.get('spec');
+    const templateParam = search.get('template');
+    const newParam = search.get('new');
+    // The URL can change while a request is in flight (the first render may not see its
+    // query yet), so a stale run must never overwrite what a newer one opened.
+    let cancelled = false;
+    const start = async () => {
+      let list: SpecSummary[] = [];
+      try {
+        list = await api.listSpecs();
+        if (cancelled) return;
         setSpecs(list);
-        const readable = list.filter((s) => s.readable);
-        const last = readable.find((s) => s.id === localStorage.getItem(LAST_SPEC_KEY));
-        const first = last ?? readable[0];
-        if (first) void open(first.id);
-        else show(createSpec('My workflow'), false);
-      })
-      .catch(() => {
+      } catch {
+        if (cancelled) return;
         flash('Cannot reach the Blueprint API. Start it with `blueprint serve`.', 'error');
+      }
+      const taken = list.map((s) => s.id);
+      if (templateParam) {
+        try {
+          const template = await api.getTemplate(templateParam);
+          if (cancelled) return;
+          show({ ...template, id: uniqueId(toIdentifier(template.id, 'workflow'), taken) }, false);
+          remember(null);
+          flash(`Started from the ${template.name} template. Save to keep it.`);
+          return;
+        } catch (error) {
+          if (cancelled) return;
+          flash((error as Error).message, 'error');
+        }
+      }
+      if (newParam) {
+        show(createSpec('New workflow', taken), false);
+        remember(null);
+        return;
+      }
+      const readable = list.filter((s) => s.readable);
+      const wanted = specParam ?? localStorage.getItem(LAST_SPEC_KEY);
+      const first = readable.find((s) => s.id === wanted) ?? readable[0];
+      if (!first) {
         show(createSpec('My workflow'), false);
-      });
-  }, [open, show, flash]);
+        return;
+      }
+      try {
+        const spec = await api.getSpec(first.id);
+        if (cancelled) return;
+        show(spec, true);
+        localStorage.setItem(LAST_SPEC_KEY, first.id);
+        remember(first.id);
+      } catch (error) {
+        if (!cancelled) flash((error as Error).message, 'error');
+      }
+    };
+    void start();
+    return () => {
+      cancelled = true;
+    };
+  }, [show, flash, remember, query]);
 
   const confirmDiscard = async () =>
     !dirty ||
@@ -98,11 +159,12 @@ export function Editor() {
       setSavedJson(JSON.stringify(spec));
       setSpecs(await api.listSpecs());
       localStorage.setItem(LAST_SPEC_KEY, spec.id);
+      remember(spec.id);
       flash(`Saved ${spec.id}.json`);
     } catch (error) {
       flash((error as Error).message, 'error');
     }
-  }, [spec, dirty, flash]);
+  }, [spec, dirty, flash, remember]);
 
   const remove = async () => {
     if (!spec) return;
@@ -116,22 +178,16 @@ export function Editor() {
     const deleted = spec;
     try {
       await api.deleteSpec(deleted.id);
-      const list = await api.listSpecs();
-      setSpecs(list);
-      const next = list.find((s) => s.readable);
-      if (next) await open(next.id);
-      else show(createSpec('My workflow'), false);
-      toast(`Deleted ${deleted.id}.json`, {
+      if (localStorage.getItem(LAST_SPEC_KEY) === deleted.id) localStorage.removeItem(LAST_SPEC_KEY);
+      setSavedJson(JSON.stringify(deleted)); // nothing left to lose, so leaving does not warn
+      router.push('/app/');
+      toast(`Deleted ${deleted.name || deleted.id}`, {
         action: {
           label: 'Undo',
           run: () =>
             void api
               .saveSpec(deleted)
-              .then(async () => {
-                setSpecs(await api.listSpecs());
-                await open(deleted.id);
-                toast(`Restored ${deleted.id}.json`);
-              })
+              .then(() => router.push(`/app/editor/?spec=${encodeURIComponent(deleted.id)}`))
               .catch((error: Error) => flash(error.message, 'error')),
         },
       });
@@ -143,6 +199,7 @@ export function Editor() {
   const createNew = async () => {
     if (!(await confirmDiscard())) return;
     show(createSpec('New workflow', specs.map((s) => s.id)), false);
+    remember(null);
     setTab('inspect');
     flash('Name the workflow, add states, then save.');
   };

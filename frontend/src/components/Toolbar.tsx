@@ -1,4 +1,5 @@
 import type { SpecSummary } from '@/lib/types';
+import { Brand } from './Brand';
 import { ThemeToggle } from './ThemeToggle';
 
 interface ToolbarProps {
@@ -20,15 +21,8 @@ export function Toolbar(props: ToolbarProps) {
   const unsavedNew = currentId !== null && !specs.some((s) => s.id === currentId);
   return (
     <header className="toolbar">
-      <div className="brand">
-        <svg viewBox="0 0 32 32" aria-hidden="true">
-          <circle cx="8" cy="16" r="3.5" />
-          <path d="M11.5 16h6" />
-          <rect x="18" y="10" width="11" height="12" rx="3.5" />
-        </svg>
-        <span>Blueprint</span>
-      </div>
-
+      <Brand />
+      <span className="crumb-sep" aria-hidden="true">/</span>
       <label className="spec-picker">
         <span className="visually-hidden">Specification</span>
         <select value={currentId ?? ''} onChange={(event) => props.onOpen(event.target.value)}>

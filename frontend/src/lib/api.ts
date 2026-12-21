@@ -6,6 +6,7 @@ import type {
   SimulationResult,
   SpecSummary,
   Step,
+  TemplateSummary,
   ValidationReport,
   Value,
   WorkflowSpec,
@@ -47,6 +48,8 @@ export const api = {
       spec,
     ),
   deleteSpec: (id: string) => request<void>('DELETE', `/specs/${encodeURIComponent(id)}`),
+  listTemplates: () => request<TemplateSummary[]>('GET', '/templates'),
+  getTemplate: (id: string) => request<WorkflowSpec>('GET', `/templates/${encodeURIComponent(id)}`),
   validate: (spec: WorkflowSpec, signal?: AbortSignal) =>
     request<ValidationReport>('POST', '/validate', spec, signal),
   simulate: (spec: WorkflowSpec, steps: Step[], context: Record<string, Value>) =>
