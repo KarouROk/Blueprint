@@ -4,13 +4,22 @@
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-1c3fa8)
 [![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial-1c3fa8)](LICENSE)
 
-**An AI engineering workbench for specification-driven development.**
+**Turn business rules into a checked contract that people and AI coding agents share.**
 
-Blueprint turns the business logic of a workflow into a structured specification
-that humans and AI coding agents share. A deterministic engine checks it, flags
-invalid transitions and unreachable states, simulates it and generates test
-scenarios, and exposes all of that through a visual editor, a CLI, a REST API and
-an MCP server.
+Blueprint describes a workflow (an order, a subscription, an approval, a support
+ticket) as a structured specification: who can do what, in which state, under
+which conditions. A deterministic engine checks it, flags invalid transitions and
+unreachable states, simulates it and generates test scenarios. Agents read the
+verified contract over MCP instead of guessing from long prompts, and every pull
+request that changes a workflow is checked before it merges.
+
+It works two ways:
+
+- **Locally, for free.** A visual editor, CLI, REST API and MCP server on a folder
+  of JSON files. No account needed.
+- **Hosted, for teams.** Sign-in, shared workspaces, invitations, a version kept
+  on every save, the assistant included, and a per-seat Team plan through Stripe.
+  It runs on one container and a Supabase project ([deploy it](#deploy-for-a-team)).
 
 ![The Blueprint editor simulating an order and refund workflow](docs/images/editor-simulation.png)
 
@@ -49,6 +58,14 @@ whether it is correct. That is the engine's job.
   OpenAI-compatible model, including a local Ollama.
 - **Evaluation harness.** Scores the assistant on benchmark cases for validity and
   coverage of the expected states and transitions.
+- **Dashboard and templates.** All workflows at a glance with shape previews,
+  plus five validated templates to start from.
+- **Reviewable AI drafts.** The assistant streams its progress and shows its draft
+  as a diff on the canvas; nothing changes until you apply it.
+- **Pull request check.** A GitHub Action that validates changed specifications,
+  annotates problems on the diff and keeps one summary comment up to date.
+- **Teams and billing.** Hosted mode adds sign-in by email link or GitHub,
+  organisations, one-time invitation links and Stripe subscriptions per seat.
 
 ![Problems found in a draft specification, highlighted on the canvas](docs/images/editor-problems.png)
 
@@ -225,14 +242,30 @@ tests/           pytest suite
 docs/            architecture, specification format, roadmap
 ```
 
-## Hosting for a team
+## Deploy for a team
 
-By default Blueprint is a local tool that works on a folder of JSON files. Set
-`BLUEPRINT_DATABASE_URL` and the Supabase settings and it becomes a hosted app:
-people sign in with an email link or GitHub, work in organisations, invite their
-team, and every save keeps a version in Postgres. The Supabase free plan is
-enough to start. Add Stripe keys to sell a per-seat Team plan. See
-[docs/hosting.md](docs/hosting.md).
+Hosted mode needs three things, all of which have a free tier to start:
+
+1. **A Supabase project** for sign-in and Postgres. Use the transaction pooler
+   connection string (port 6543): on the free plan the direct host only answers
+   over IPv6. Create the tables with `blueprint db migrate` or `supabase db push`.
+2. **A container host** for the Docker image (Render, Fly.io, Railway, Cloud Run
+   or a VM). It serves the API, the editor and the landing page from one port.
+3. **Optionally, Stripe** for the paid Team plan. Without Stripe keys a hosted
+   server has no plans and no limits, which suits a company running it for itself.
+
+Then set the environment variables and point your domain at it:
+
+```bash
+BLUEPRINT_DATABASE_URL='postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres'
+BLUEPRINT_SUPABASE_URL=https://<ref>.supabase.co
+BLUEPRINT_SUPABASE_PUBLISHABLE_KEY=<publishable key>
+BLUEPRINT_PUBLIC_URL=https://blueprint.example.com
+```
+
+[docs/hosting.md](docs/hosting.md) walks through every step: the Supabase
+settings, sign-in redirects and the GitHub provider, the container, Stripe
+products and webhooks, and a checklist to confirm it all works.
 
 ## Security
 
