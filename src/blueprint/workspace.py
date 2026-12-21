@@ -15,40 +15,31 @@ import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 
-from blueprint.engine.validation import validate_spec
-from blueprint.preview import Preview, preview_of
 from blueprint.spec.files import SpecFileError, load_spec
 from blueprint.spec.models import WorkflowSpec
+from blueprint.store import (
+    InvalidSpecIdError,
+    SpecNotFoundError,
+    SpecSummary,
+    StoreError,
+    summarize,
+)
 
 _SPEC_ID = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 
 
-class WorkspaceError(Exception):
-    """Base class for workspace errors."""
+# Kept as names of this module for existing imports.
+WorkspaceError = StoreError
 
-
-class SpecNotFoundError(WorkspaceError):
-    pass
-
-
-class InvalidSpecIdError(WorkspaceError):
-    pass
-
-
-class SpecSummary(BaseModel):
-    id: str
-    name: str
-    description: str = ""
-    states: int = 0
-    transitions: int = 0
-    valid: bool = False
-    errors: int = 0
-    warnings: int = 0
-    readable: bool = True
-    updated_at: datetime | None = None
-    preview: Preview | None = None
+__all__ = [
+    "InvalidSpecIdError",
+    "SpecNotFoundError",
+    "SpecSummary",
+    "Workspace",
+    "WorkspaceError",
+]
 
 
 class Workspace:
@@ -80,27 +71,10 @@ class Workspace:
                 continue
             updated_at = datetime.fromtimestamp(path.stat().st_mtime, tz=UTC)
             try:
-                spec = load_spec(path)
+                spec: WorkflowSpec | None = load_spec(path)
             except (SpecFileError, ValidationError):
-                summaries.append(
-                    SpecSummary(id=path.stem, name=path.stem, readable=False, updated_at=updated_at)
-                )
-                continue
-            report = validate_spec(spec)
-            summaries.append(
-                SpecSummary(
-                    id=path.stem,
-                    name=spec.name,
-                    description=spec.description,
-                    states=len(spec.states),
-                    transitions=len(spec.transitions),
-                    valid=report.valid,
-                    errors=report.errors,
-                    warnings=report.warnings,
-                    updated_at=updated_at,
-                    preview=preview_of(spec),
-                )
-            )
+                spec = None
+            summaries.append(summarize(path.stem, spec, updated_at))
         return summaries
 
     def load(self, spec_id: str) -> WorkflowSpec:

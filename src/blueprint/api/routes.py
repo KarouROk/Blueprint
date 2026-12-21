@@ -6,11 +6,12 @@ import json
 from collections.abc import Iterator
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Body, HTTPException, Request, Response, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from blueprint import __version__
+from blueprint.api.context import ContextDep, get_context
 from blueprint.assistant import (
     ChatModel,
     GenerationResult,
@@ -34,6 +35,7 @@ from blueprint.engine import (
 )
 from blueprint.engine.simulation import MAX_STEPS
 from blueprint.spec import Value, WorkflowSpec
+from blueprint.store import InvalidSpecIdError, LimitReachedError, SpecNotFoundError, SpecSummary
 from blueprint.templates import (
     TemplateNotFoundError,
     TemplateSummary,
@@ -41,22 +43,8 @@ from blueprint.templates import (
     list_templates,
 )
 from blueprint.waitlist import WaitlistSignup, WaitlistStore, entry_from
-from blueprint.workspace import (
-    InvalidSpecIdError,
-    SpecNotFoundError,
-    SpecSummary,
-    Workspace,
-)
 
 router = APIRouter()
-
-
-def get_workspace(request: Request) -> Workspace:
-    workspace: Workspace = request.app.state.workspace
-    return workspace
-
-
-WorkspaceDep = Annotated[Workspace, Depends(get_workspace)]
 
 
 class SaveResult(BaseModel):
@@ -91,14 +79,14 @@ def schema() -> dict[str, Any]:
 
 
 @router.get("/specs")
-def list_specs(workspace: WorkspaceDep) -> list[SpecSummary]:
-    return workspace.list()
+def list_specs(context: ContextDep) -> list[SpecSummary]:
+    return context.store.list()
 
 
 @router.get("/specs/{spec_id}")
-def get_spec(spec_id: str, workspace: WorkspaceDep) -> WorkflowSpec:
+def get_spec(spec_id: str, context: ContextDep) -> WorkflowSpec:
     try:
-        return workspace.load(spec_id)
+        return context.store.load(spec_id)
     except InvalidSpecIdError as error:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from error
     except SpecNotFoundError as error:
@@ -106,7 +94,7 @@ def get_spec(spec_id: str, workspace: WorkspaceDep) -> WorkflowSpec:
 
 
 @router.put("/specs/{spec_id}")
-def save_spec(spec_id: str, spec: WorkflowSpec, workspace: WorkspaceDep) -> SaveResult:
+def save_spec(spec_id: str, spec: WorkflowSpec, context: ContextDep) -> SaveResult:
     """Save a spec. Drafts with semantic errors are allowed; the report lists them."""
     if spec.id != spec_id:
         raise HTTPException(
@@ -114,16 +102,16 @@ def save_spec(spec_id: str, spec: WorkflowSpec, workspace: WorkspaceDep) -> Save
             f"the URL id '{spec_id}' does not match spec id '{spec.id}'",
         )
     try:
-        workspace.save(spec)
+        context.store.save(spec)
     except InvalidSpecIdError as error:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from error
     return SaveResult(spec=spec, report=validate_spec(spec))
 
 
 @router.delete("/specs/{spec_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_spec(spec_id: str, workspace: WorkspaceDep) -> Response:
+def delete_spec(spec_id: str, context: ContextDep) -> Response:
     try:
-        workspace.delete(spec_id)
+        context.store.delete(spec_id)
     except InvalidSpecIdError as error:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from error
     except SpecNotFoundError as error:
@@ -193,6 +181,14 @@ def assistant_status(request: Request) -> AssistantStatus:
 
 
 def _require_model(request: Request) -> ChatModel:
+    if request.app.state.database is not None:
+        # Hosted: model calls cost money, so only signed-in members of a paid plan get them.
+        context = get_context(request)
+        if (
+            context.org is not None
+            and not request.app.state.database.limits(context.org)["assistant"]
+        ):
+            raise LimitReachedError("The assistant is part of the Team plan. Upgrade to use it.")
     model: ChatModel | None = request.app.state.chat_model
     if model is None:
         raise HTTPException(

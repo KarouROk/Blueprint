@@ -389,3 +389,31 @@ def waitlist_command(
         )
     console.print(table)
     console.print(f"{len(entries)} sign-up(s)")
+
+
+db_app = typer.Typer(help="Manage the hosted-mode Postgres database.", no_args_is_help=True)
+app.add_typer(db_app, name="db")
+
+
+@db_app.command("migrate")
+def db_migrate() -> None:
+    """Create or update the tables, using BLUEPRINT_DATABASE_URL.
+
+    On Supabase you can instead run `supabase db push`: the same SQL is linked
+    from supabase/migrations.
+    """
+    from blueprint.cloud.db import Database
+    from blueprint.settings import Settings
+
+    settings = Settings()
+    if settings.database_url is None:
+        errors.print("Set BLUEPRINT_DATABASE_URL first.")
+        raise typer.Exit(2)
+    database = Database(settings.database_url.get_secret_value())
+    try:
+        applied = database.migrate()
+    finally:
+        database.close()
+    console.print(f"Applied {len(applied)} migration(s)." if applied else "Already up to date.")
+    for name in applied:
+        console.print(f"  {name}")

@@ -1,0 +1,1 @@
+../../src/blueprint/cloud/migrations/20261221000000_blueprint_init.sql

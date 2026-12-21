@@ -45,6 +45,27 @@ class Settings(BaseSettings):
     llm_max_attempts: int = 3
     """How many draft/repair rounds the assistant may use."""
 
+    # --- Hosted mode (Supabase) -------------------------------------------------
+
+    database_url: SecretStr | None = None
+    """Postgres connection string. On Supabase, use the pooler URL (port 6543)."""
+
+    supabase_url: str | None = None
+    """Project URL, e.g. https://abcd.supabase.co. Required with a database."""
+
+    supabase_publishable_key: str | None = None
+    """The public (anon or publishable) key the browser uses to sign in. Not a secret."""
+
+    supabase_jwt_secret: SecretStr | None = None
+    """Legacy shared JWT secret. Leave unset to verify tokens with the project's public keys."""
+
+    public_url: str = "http://127.0.0.1:8000"
+    """Where users reach this server; used in invitation and checkout links."""
+
+    @property
+    def hosted(self) -> bool:
+        return self.database_url is not None
+
     def resolved_ui_dir(self) -> Path | None:
         candidate = self.ui_dir or Path("frontend/out")
         return candidate if (candidate / "index.html").is_file() else None
