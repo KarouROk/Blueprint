@@ -194,12 +194,12 @@ def serve(
     from blueprint.api import create_app
     from blueprint.settings import Settings
 
-    if host not in ("127.0.0.1", "localhost", "::1"):
+    settings = Settings(workspace=workspace)
+    if host not in ("127.0.0.1", "localhost", "::1") and not settings.hosted:
         errors.print(
             "[yellow]Warning:[/yellow] the API has no authentication. Only expose it on a "
-            "trusted network."
+            "trusted network, or set BLUEPRINT_DATABASE_URL for hosted mode with sign-in."
         )
-    settings = Settings(workspace=workspace)
     if settings.resolved_ui_dir() is None:
         console.print("Editor not built: run `npm run build` in frontend/ or use `npm run dev`.")
     console.print(f"Blueprint is running on http://{host}:{port} (API docs at /docs)")

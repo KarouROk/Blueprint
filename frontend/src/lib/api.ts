@@ -5,26 +5,48 @@ import type {
   ScenarioSuite,
   SimulationResult,
   SpecSummary,
+  Invitation,
+  Me,
+  Org,
   Progress,
   Step,
+  Team,
   TemplateSummary,
   ValidationReport,
   Value,
   WorkflowSpec,
 } from './types';
 
-export class ApiError extends Error {}
+import { authHeaders, reloadAt } from './session';
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status = 0,
+  ) {
+    super(message);
+  }
+}
+
+// Signed-out or expired sessions in hosted mode go back to the sign-in page.
+function signInAgain(status: number) {
+  if (status === 401 && typeof window !== 'undefined' && !window.location.pathname.startsWith('/app/login')) {
+    const back = encodeURIComponent(window.location.pathname + window.location.search);
+    reloadAt(`/app/login/?next=${back}`);
+  }
+}
 
 async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal) {
   const response = await fetch(`/api${path}`, {
     method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    headers: { ...(await authHeaders()), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
   });
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
-    throw new ApiError(describe(payload?.detail, response.status));
+    signInAgain(response.status);
+    throw new ApiError(describe(payload?.detail, response.status), response.status);
   }
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
@@ -43,13 +65,14 @@ function describe(detail: unknown, status: number): string {
 async function stream<T>(path: string, body: unknown, onLine: (line: T) => void, signal?: AbortSignal) {
   const response = await fetch(`/api${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { ...(await authHeaders()), 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     signal,
   });
   if (!response.ok || !response.body) {
     const payload = await response.json().catch(() => null);
-    throw new ApiError(describe(payload?.detail, response.status));
+    signInAgain(response.status);
+    throw new ApiError(describe(payload?.detail, response.status), response.status);
   }
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';
@@ -89,6 +112,14 @@ export const api = {
       requirements,
       base_spec: baseSpec,
     }),
+  me: () => request<Me>('GET', '/me'),
+  createOrg: (name: string) => request<Org>('POST', '/orgs', { name }),
+  team: (orgId: string) => request<Team>('GET', `/orgs/${orgId}/team`),
+  invite: (orgId: string, email: string, role: 'admin' | 'member') =>
+    request<Invitation>('POST', `/orgs/${orgId}/invitations`, { email, role }),
+  revokeInvitation: (orgId: string, token: string) => request<void>('DELETE', `/orgs/${orgId}/invitations/${token}`),
+  removeMember: (orgId: string, userId: string) => request<void>('DELETE', `/orgs/${orgId}/members/${userId}`),
+  acceptInvitation: (token: string) => request<Org>('POST', `/invitations/${encodeURIComponent(token)}/accept`),
   joinWaitlist: (signup: { email: string; company?: string; role?: string; use_case?: string; website?: string }) =>
     request<{ ok: boolean }>('POST', '/waitlist', signup),
   generateStream: (

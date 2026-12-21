@@ -214,3 +214,40 @@ export type Progress =
   | { type: 'checked'; attempt: number; max_attempts: number; errors: number; warnings: number }
   | { type: 'result'; result: GenerationResult }
   | { type: 'error'; detail: string };
+
+// Hosted mode: accounts and organisations.
+export interface Org {
+  id: string;
+  name: string;
+  personal: boolean;
+  plan: 'free' | 'team' | 'enterprise';
+  role: 'owner' | 'admin' | 'member';
+  subscription_status?: string | null;
+}
+
+export interface Me {
+  id: string;
+  email: string;
+  orgs: Org[];
+}
+
+export interface Member {
+  user_id: string;
+  email: string;
+  role: Org['role'];
+  created_at: string;
+}
+
+export interface Invitation {
+  token: string;
+  email: string;
+  role: 'admin' | 'member';
+  created_at: string;
+  url: string;
+}
+
+export interface Team {
+  org: Org;
+  members: Member[];
+  invitations: Invitation[];
+}

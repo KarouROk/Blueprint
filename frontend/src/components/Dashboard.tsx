@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
+import { AccountMenu, useAccount } from '@/components/Account';
 import { Brand } from '@/components/Brand';
 import { useFeedback } from '@/components/Feedback';
 import { ShapePreview } from '@/components/ShapePreview';
@@ -24,6 +25,7 @@ function status(spec: SpecSummary): { label: string; tone: string } {
 export function Dashboard() {
   const router = useRouter();
   const { toast } = useFeedback();
+  const { org } = useAccount();
   const [specs, setSpecs] = useState<SpecSummary[] | null>(null);
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
   const [query, setQuery] = useState('');
@@ -68,6 +70,7 @@ export function Dashboard() {
           <a href="#templates">Templates</a>
         </nav>
         <div className="toolbar-spacer" />
+        <AccountMenu />
         <ThemeToggle />
       </header>
 
@@ -80,7 +83,7 @@ export function Dashboard() {
                 ? 'Loading…'
                 : empty
                   ? 'Nothing here yet. Start from a template below or from a blank sheet.'
-                  : `${plural(specs.length, 'workflow')} in this workspace, checked on every change.`}
+                  : `${plural(specs.length, 'workflow')} in ${org ? org.name : 'this workspace'}, checked on every change.`}
             </p>
           </div>
           <Link href="/app/editor/?new=1" className="button is-primary">

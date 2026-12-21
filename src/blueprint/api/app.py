@@ -30,13 +30,15 @@ _API_PREFIXES = ("/api", "/docs", "/redoc", "/openapi.json")
 _INLINE_SCRIPT = re.compile(r"<script(?![^>]*\ssrc=)[^>]*>(.*?)</script>", re.DOTALL)
 
 
-def content_security_policy(ui_dir: Path | None) -> str:
+def content_security_policy(ui_dir: Path | None, connect: tuple[str, ...] = ()) -> str:
     """A Content Security Policy that only lets the editor run its own code.
 
     The Next.js export contains a few inline scripts (the page's React payload).
     Instead of allowing every inline script, the policy pins the SHA-256 hash of
     each one found in the built pages, so an injected script would still be blocked.
     React Flow positions elements with inline styles, so those are allowed.
+    ``connect`` lists other origins the page may call, such as the Supabase project
+    that signs people in when Blueprint is hosted.
     """
     hashes: set[str] = set()
     if ui_dir is not None:
@@ -45,9 +47,10 @@ def content_security_policy(ui_dir: Path | None) -> str:
                 digest = hashlib.sha256(script.encode()).digest()
                 hashes.add(f"'sha256-{base64.b64encode(digest).decode()}'")
     script_src = " ".join(["'self'", *sorted(hashes)])
+    connect_src = " ".join(["'self'", *connect])
     return (
         f"default-src 'self'; script-src {script_src}; style-src 'self' 'unsafe-inline'; "
-        "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; "
+        f"img-src 'self' data:; connect-src {connect_src}; frame-ancestors 'none'; "
         "base-uri 'self'; form-action 'self'"
     )
 
@@ -84,7 +87,8 @@ def create_app(
         app.state.waitlist = PostgresWaitlist(database)
     app.state.signup_limit = RateLimiter(limit=5, window=60)
     ui_dir = settings.resolved_ui_dir()
-    policy = content_security_policy(ui_dir)
+    origins = (settings.supabase_url.rstrip("/"),) if settings.supabase_url else ()
+    policy = content_security_policy(ui_dir, origins)
 
     app.add_middleware(
         CORSMiddleware,

@@ -204,11 +204,20 @@ tests/           pytest suite
 docs/            architecture, specification format, roadmap
 ```
 
+## Hosting for a team
+
+By default Blueprint is a local tool that works on a folder of JSON files. Set
+`BLUEPRINT_DATABASE_URL` and the Supabase settings and it becomes a hosted app:
+people sign in with an email link or GitHub, work in organisations, invite their
+team, and every save keeps a version in Postgres. The Supabase free plan is
+enough to start. See [docs/hosting.md](docs/hosting.md).
+
 ## Security
 
-Blueprint is a local tool: it binds to 127.0.0.1, never executes expressions, keeps
+Locally, Blueprint binds to 127.0.0.1, never executes expressions, keeps
 files inside the workspace and serves the editor with a strict Content Security
-Policy. See [SECURITY.md](SECURITY.md).
+Policy. In hosted mode every request carries a Supabase access token that the
+server verifies, and every query is scoped to an organisation the user belongs to. See [SECURITY.md](SECURITY.md).
 
 ## Roadmap
 

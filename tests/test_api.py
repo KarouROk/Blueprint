@@ -123,3 +123,11 @@ def test_serves_the_built_editor_with_a_csp(tmp_path: Path) -> None:
     script_src = policy.split("script-src ")[1].split(";")[0]
     assert script_src == f"'self' 'sha256-{digest}'"
     assert "unsafe-inline" not in script_src
+
+
+def test_the_csp_lets_the_page_reach_supabase_only_when_configured() -> None:
+    from blueprint.api.app import content_security_policy
+
+    assert "connect-src 'self';" in content_security_policy(None)
+    hosted = content_security_policy(None, ("https://abc.supabase.co",))
+    assert "connect-src 'self' https://abc.supabase.co;" in hosted

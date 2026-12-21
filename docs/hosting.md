@@ -1,0 +1,104 @@
+# Hosting Blueprint for a team
+
+Blueprint runs in one of two modes.
+
+- **Local** (the default): specifications are JSON files in a folder, there are no
+  accounts, and the server binds to `127.0.0.1`.
+- **Hosted**: people sign in, belong to one or more organisations, and
+  specifications live in Postgres with a version saved on every change. Setting
+  `BLUEPRINT_DATABASE_URL` switches this mode on.
+
+Hosted mode uses [Supabase](https://supabase.com) for sign-in and Postgres. The
+free plan is enough to start.
+
+## 1. Create the Supabase project
+
+1. Create a project. Pick the region closest to your users, for example
+   Zurich (`eu-central-2`) for teams in Switzerland.
+2. In **Project Settings → API**, copy the project URL and the publishable
+   (anon) key.
+3. In **Connect**, copy the **Transaction pooler** connection string (port 6543)
+   and put the database password in it. On the free plan the direct
+   connection host only answers over IPv6, which most hosts and containers do not
+   have; the pooler works everywhere. Blueprint disables prepared statements,
+   which the transaction pooler does not support.
+
+## 2. Create the tables
+
+Either run the migration with Blueprint:
+
+```bash
+BLUEPRINT_DATABASE_URL='postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres' \
+  blueprint db migrate
+```
+
+or with the Supabase CLI, which reads the same file from `supabase/migrations`:
+
+```bash
+supabase link --project-ref <ref>
+```
+
+```bash
+supabase db push
+```
+
+Every table has row level security switched on and no policies, so the public
+Supabase API cannot read them with the publishable key. Only the Blueprint
+server, which connects as the database owner, reads and writes them.
+
+## 3. Set up sign-in
+
+In **Authentication → URL Configuration**:
+
+- Set **Site URL** to the address people open Blueprint at, for example
+  `https://blueprint.example.com`.
+- Add `https://blueprint.example.com/app/login/**` to **Redirect URLs**
+  (and `http://localhost:8000/app/login/**` for testing).
+
+Email sign-in links work out of the box. The free plan's built-in mailer sends
+only a few emails an hour; add your own SMTP server under
+**Authentication → Emails** before inviting a whole team.
+
+To offer **Continue with GitHub**, create a GitHub OAuth app whose callback URL is
+`https://<ref>.supabase.co/auth/v1/callback`, then paste its client ID and secret
+under **Authentication → Sign In / Providers → GitHub**.
+
+## 4. Configure and start Blueprint
+
+```bash
+BLUEPRINT_DATABASE_URL='postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres'
+BLUEPRINT_SUPABASE_URL=https://<ref>.supabase.co
+BLUEPRINT_SUPABASE_PUBLISHABLE_KEY=<publishable key>
+BLUEPRINT_PUBLIC_URL=https://blueprint.example.com
+```
+
+New projects sign tokens with asymmetric keys, which Blueprint checks against the
+project's public key set. Projects that still use the legacy shared JWT secret
+also need `BLUEPRINT_SUPABASE_JWT_SECRET`.
+
+Build the image and run it behind an HTTPS proxy:
+
+```bash
+docker build -t blueprint .
+```
+
+```bash
+docker run --env-file .env -p 8000:8000 blueprint
+```
+
+## How accounts work
+
+- Signing in for the first time creates a personal workspace.
+- **Create a team** on the Team page to share workflows. Owners and admins invite
+  people by email; each invitation is a one-time link that only works for the
+  address it was sent to.
+- Every request names its organisation in the `X-Blueprint-Org` header. The
+  server checks membership on every call, so a link to another team's workflow
+  returns 404.
+
+## Free plan limits to know about
+
+- Free projects **pause after a week without activity**. Restore them from the
+  dashboard. Local mode is unaffected, which is why it stays the default.
+- The database holds 500 MB. A specification is a few kilobytes and every save
+  keeps a version, so this lasts a long time for small teams.
