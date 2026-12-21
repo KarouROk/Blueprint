@@ -40,6 +40,23 @@ jobs:
       - name: Validate the example specification
         run: uv run blueprint validate specs/order_refund.json
 
+  review:
+    name: Blueprint review
+    # Dogfood the pull request check (action.yml) on this repository's own workflows.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./
+        with:
+          # subscription_draft.json is a deliberately broken example for the assistant.
+          paths: specs src/blueprint/templates :!specs/subscription_draft.json
+
   frontend:
     name: Frontend
     runs-on: ubuntu-latest

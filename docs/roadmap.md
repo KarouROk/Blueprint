@@ -20,6 +20,8 @@
   five validated starting points.
 - **Reviewable AI drafts.** The assistant streams its progress and shows
   its draft as a diff on the canvas before anything is applied.
+- **Pull request check.** A GitHub Action and `blueprint review` that
+  validate changed specifications, annotate the diff and comment a summary.
 - **Accounts and teams.** A hosted mode on Supabase with sign-in,
   organisations, invitations and a version saved on every change.
 

@@ -175,6 +175,59 @@ def diff(
 
 
 @app.command()
+def review(
+    paths: Annotated[
+        list[str] | None,
+        typer.Argument(help="Only look at these files or folders (git pathspecs)."),
+    ] = None,
+    base: Annotated[
+        str, typer.Option(help="Branch or commit to compare with, e.g. origin/main.")
+    ] = "origin/main",
+    output: Annotated[
+        str, typer.Option("--format", help="text, markdown or github (annotations).")
+    ] = "text",
+    out: Annotated[Path | None, typer.Option(help="Also write the Markdown report here.")] = None,
+    strict: Annotated[bool, typer.Option(help="Treat warnings as failures too.")] = False,
+) -> None:
+    """Check every workflow specification changed since a base branch.
+
+    Exits with 1 when a changed specification has errors, so it can gate a pull request.
+    """
+    from blueprint.review import ReviewError, changes_since, to_annotations, to_markdown
+    from blueprint.review import review as review_changes
+
+    if output not in ("text", "markdown", "github"):
+        errors.print("[red]--format must be text, markdown or github.[/red]")
+        raise typer.Exit(2)
+    try:
+        result = review_changes(changes_since(base, paths or ()))
+    except ReviewError as error:
+        errors.print(f"[red]Could not compare with {base}:[/red] {error}")
+        raise typer.Exit(2) from error
+
+    markdown = to_markdown(result, strict=strict)
+    if out:
+        out.write_text(markdown, encoding="utf-8")
+    if output == "markdown":
+        print(markdown, end="")
+    elif output == "github":
+        for command in to_annotations(result):
+            print(command)
+    elif not result.files:
+        console.print(f"No workflow specifications changed since {base}.")
+    for file in result.files if output == "text" else ():
+        changes = "" if file.diff is None else f" [dim]({file.diff.summary()})[/dim]"
+        if file.report is None:
+            console.print(f"[dim]-[/dim] {file.path} was removed")
+        else:
+            _print_report(Path(file.path), file.report)
+            if changes:
+                console.print(f"  {file.status}{changes}")
+    if not result.passed(strict):
+        raise typer.Exit(1)
+
+
+@app.command()
 def schema() -> None:
     """Print the JSON Schema of the specification format."""
     print(json.dumps(WorkflowSpec.model_json_schema(), indent=2))

@@ -102,8 +102,27 @@ Next possible events: reject_refund
 
 `validate` exits with status 1 when it finds errors (or warnings, with `--strict`),
 so it can gate a CI pipeline. Add `--json` for machine-readable output. Run
-`blueprint --help` to see every command: `scenarios`, `mermaid`, `diff`, `schema`,
+`blueprint --help` to see every command: `review`, `scenarios`, `mermaid`, `diff`, `schema`,
 `serve`, `mcp`, `generate` and `eval`.
+
+## Check pull requests
+
+Add Blueprint to a repository's GitHub Actions and every pull request that changes a
+workflow specification gets checked: problems are annotated on the diff, the
+pull request gets one summary comment that stays up to date, and the check fails
+when a specification has errors.
+
+```yaml
+- uses: actions/checkout@v7
+  with:
+    fetch-depth: 0
+- uses: KarouROk/Blueprint@main
+  with:
+    paths: specs
+```
+
+Run the same review locally with `blueprint review --base origin/main`. See
+[docs/pr-check.md](docs/pr-check.md).
 
 ## Use it from an AI coding agent
 
