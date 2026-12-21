@@ -16,7 +16,7 @@ flowchart TD
     Assistant -->|check| Engine
     Engine[Deterministic engine<br/>validate, simulate, scenarios, diff, export]
     Engine --> Spec[Specification models<br/>Pydantic + safe expressions]
-    API --> Workspace[(Workspace<br/>JSON files)]
+    API --> Workspace[(Workspace<br/>JSON files, or Postgres<br/>when hosted)]
     MCP --> Workspace
 ```
 
@@ -28,6 +28,10 @@ flowchart TD
 | `src/blueprint/engine/` | Pure functions: validation, graph analysis, simulation, scenarios, Mermaid export and diff. No I/O. |
 | `src/blueprint/workspace.py` | Safe storage of specifications as JSON files in a folder. |
 | `src/blueprint/api/` | The FastAPI app: routes, request limits and security headers. Serves the built editor. |
+| `src/blueprint/store.py` | The storage interface shared by local files and the hosted database. |
+| `src/blueprint/templates/` | The starter workflows shown in the template gallery, and their shape previews (`preview.py`). |
+| `src/blueprint/review.py` | The pull request review: which specifications changed, what broke and what was fixed. |
+| `src/blueprint/cloud/` | Hosted mode: token verification, organisations and members in Postgres, and subscriptions. |
 | `src/blueprint/mcp_server.py` | MCP tools, a resource and a prompt for coding agents. |
 | `src/blueprint/assistant/` | The LangGraph draft, validate and repair loop and the model client. |
 | `src/blueprint/evaluation.py` | Scores the assistant against `evals/cases.json`. |
