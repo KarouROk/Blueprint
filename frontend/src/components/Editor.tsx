@@ -6,12 +6,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useFeedback } from '@/components/Feedback';
 import { api } from '@/lib/api';
 import { Canvas, type Selection } from '@/components/Canvas';
+import { PreviewBar } from '@/components/PreviewBar';
 import { Summary } from '@/components/Summary';
 import { Toolbar } from '@/components/Toolbar';
 import type { SimulationView } from '@/lib/editorContext';
 import { withLayout } from '@/lib/graph';
 import { useSimulation, useSpecHistory, useValidation } from '@/lib/hooks';
-import { AssistantPanel } from '@/panels/AssistantPanel';
+import { AssistantPanel, type Draft } from '@/panels/AssistantPanel';
+import { appliedSpec, diffDraft, previewSpec, type DraftDiff } from '@/lib/diff';
 import { ExportPanel } from '@/panels/ExportPanel';
 import { Inspector } from '@/panels/Inspector';
 import { ProblemsPanel } from '@/panels/ProblemsPanel';
@@ -31,6 +33,7 @@ export function Editor() {
   const [selection, setSelection] = useState<Selection>(null);
   const [tab, setTab] = useState<Tab>('inspect');
   const [canvasKey, setCanvasKey] = useState(0);
+  const [draft, setDraft] = useState<Draft | null>(null);
   const report = useValidation(spec);
   const simulation = useSimulation(spec, tab === 'simulate');
   const { reset: resetSimulation, replay } = simulation;
@@ -48,6 +51,7 @@ export function Editor() {
       load(laidOut);
       setSavedJson(saved ? JSON.stringify(laidOut) : '');
       setSelection(null);
+      setDraft(null);
       setCanvasKey((key) => key + 1);
       resetSimulation();
     },
@@ -259,6 +263,30 @@ export function Editor() {
     { id: 'export', label: 'Export' },
   ];
 
+  // An assistant draft is shown on the canvas, read-only, until it is applied or discarded.
+  const shown = useMemo(() => (draft ? previewSpec(draft.base, draft.spec) : spec), [draft, spec]);
+  const draftDiff = useMemo<DraftDiff | null>(() => {
+    if (!draft) return null;
+    if (draft.base) return diffDraft(draft.base, draft.spec);
+    return { states: new Map(), transitions: new Map(), counts: { added: 0, removed: 0, changed: 0 } };
+  }, [draft]);
+  const previewDraft = useCallback((next: Draft) => {
+    setDraft(next);
+    setSelection(null);
+    setCanvasKey((key) => key + 1);
+  }, []);
+  const applyDraft = () => {
+    if (!draft) return;
+    change(appliedSpec(draft.base ?? spec, draft.spec));
+    setDraft(null);
+    setCanvasKey((key) => key + 1);
+    flash('Draft applied. Review it, then save.');
+  };
+  const discardDraft = () => {
+    setDraft(null);
+    setCanvasKey((key) => key + 1);
+  };
+
   // The sliding underline follows the active tab (and its width, which changes with the problem count).
   const tabsRef = useRef<HTMLElement>(null);
   const [indicator, setIndicator] = useState<{ width: number; transform: string }>({ width: 0, transform: 'none' });
@@ -283,17 +311,26 @@ export function Editor() {
         onRedo={redo}
       />
       <main className="workspace">
-        {spec ? (
+        {spec && shown ? (
           <ReactFlowProvider key={canvasKey}>
             <Canvas
-              spec={spec}
-              issues={report?.issues ?? []}
-              simulation={tab === 'simulate' ? simulationView : null}
-              selection={selection}
+              spec={shown}
+              issues={draft ? [] : (report?.issues ?? [])}
+              simulation={tab === 'simulate' && !draft ? simulationView : null}
+              selection={draft ? null : selection}
               onSelect={select}
               onChange={change}
+              diff={draftDiff}
             >
-              <Summary spec={spec} report={report} dirty={dirty} onShowProblems={() => setTab('problems')} />
+              {draft && draftDiff && (
+                <PreviewBar draft={draft} diff={draftDiff} onApply={applyDraft} onDiscard={discardDraft} />
+              )}
+              <Summary
+                spec={shown}
+                report={draft ? draft.result.report : report}
+                dirty={dirty}
+                onShowProblems={() => setTab('problems')}
+              />
             </Canvas>
           </ReactFlowProvider>
         ) : (
@@ -349,11 +386,10 @@ export function Editor() {
             {spec && tab === 'assistant' && (
               <AssistantPanel
                 spec={spec}
-                onApply={(draft) => {
-                  change(withLayout({ ...draft, layout: { ...spec.layout, ...draft.layout } }));
-                  setSelection(null);
-                  flash('Draft applied. Review it, then save.');
-                }}
+                draft={draft}
+                onPreview={previewDraft}
+                onApply={applyDraft}
+                onDiscard={discardDraft}
               />
             )}
             {spec && tab === 'export' && (

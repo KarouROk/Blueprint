@@ -207,3 +207,10 @@ export interface AssistantStatus {
   enabled: boolean;
   model: string | null;
 }
+
+/** One line of the streamed assistant response. */
+export type Progress =
+  | { type: 'drafting'; attempt: number; max_attempts: number }
+  | { type: 'checked'; attempt: number; max_attempts: number; errors: number; warnings: number }
+  | { type: 'result'; result: GenerationResult }
+  | { type: 'error'; detail: string };

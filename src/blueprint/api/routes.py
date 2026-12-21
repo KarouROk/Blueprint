@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Iterator
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from blueprint import __version__
-from blueprint.assistant import ChatModel, GenerationResult, LLMError, generate_spec
+from blueprint.assistant import (
+    ChatModel,
+    GenerationResult,
+    LLMError,
+    generate_spec,
+    stream_generation,
+)
 from blueprint.engine import (
     ScenarioSuite,
     SimulationInputError,
@@ -182,16 +191,21 @@ def assistant_status(request: Request) -> AssistantStatus:
     return AssistantStatus(enabled=model is not None, model=model.name if model else None)
 
 
-@router.post("/assistant/generate")
-def assistant_generate(body: GenerateRequest, request: Request) -> GenerationResult:
-    """Draft or refine a spec with the configured model. The result is a proposal: the
-    client shows it to a person, who decides whether to apply and save it."""
+def _require_model(request: Request) -> ChatModel:
     model: ChatModel | None = request.app.state.chat_model
     if model is None:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             "The assistant is not configured. Set BLUEPRINT_LLM_MODEL (and an endpoint/key).",
         )
+    return model
+
+
+@router.post("/assistant/generate")
+def assistant_generate(body: GenerateRequest, request: Request) -> GenerationResult:
+    """Draft or refine a spec with the configured model. The result is a proposal: the
+    client shows it to a person, who decides whether to apply and save it."""
+    model = _require_model(request)
     try:
         return generate_spec(
             model,
@@ -202,3 +216,26 @@ def assistant_generate(body: GenerateRequest, request: Request) -> GenerationRes
         )
     except LLMError as error:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(error)) from error
+
+
+@router.post("/assistant/generate/stream")
+def assistant_generate_stream(body: GenerateRequest, request: Request) -> StreamingResponse:
+    """The same as /assistant/generate, reported as it happens: one JSON object per line
+    (``drafting``, ``checked``, then ``result``, or ``error`` if the model fails)."""
+    model = _require_model(request)
+    max_attempts = request.app.state.settings.llm_max_attempts
+
+    def lines() -> Iterator[str]:
+        try:
+            for progress in stream_generation(
+                model,
+                body.requirements,
+                base_spec=body.base_spec,
+                feedback=body.feedback,
+                max_attempts=max_attempts,
+            ):
+                yield progress.model_dump_json(exclude_none=True) + "\n"
+        except LLMError as error:
+            yield json.dumps({"type": "error", "detail": str(error)}) + "\n"
+
+    return StreamingResponse(lines(), media_type="application/x-ndjson")

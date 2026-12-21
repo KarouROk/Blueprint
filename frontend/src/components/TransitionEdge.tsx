@@ -35,7 +35,10 @@ export function TransitionEdge({ id, source, target, data, selected }: EdgeProps
 
   const severity = worstSeverity(view.issues.get(id) ?? []);
   const simulation = view.simulation;
-  const state = selected
+  const change = view.diff?.transitions.get(id);
+  const state = change
+    ? change
+    : selected
     ? 'selected'
     : simulation?.last === id
       ? 'active'

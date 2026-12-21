@@ -12,6 +12,7 @@ export function StateNode({ id, data, selected }: NodeProps<StateNodeType>) {
   const issues = view.issues.get(id) ?? [];
   const severity = worstSeverity(issues);
   const simulation = view.simulation;
+  const change = view.diff?.states.get(id);
 
   const classes = [
     'state-node',
@@ -22,6 +23,7 @@ export function StateNode({ id, data, selected }: NodeProps<StateNodeType>) {
     simulation?.current === id && 'is-current',
     simulation?.visited.has(id) && 'is-visited',
     view.focus && !view.focus.states.has(id) && 'is-dimmed',
+    change && `is-${change}`,
   ]
     .filter(Boolean)
     .join(' ');
@@ -32,8 +34,9 @@ export function StateNode({ id, data, selected }: NodeProps<StateNodeType>) {
       style={{ '--order': Math.min(data.order ?? 0, 20) } as CSSProperties}
       title={issues.map((issue) => issue.message).join('\n') || data.state.id}>
       {data.initial && <span className="initial-marker" aria-label="Initial state" />}
+      {change && <span className="diff-badge">{change === 'added' ? 'New' : change === 'removed' ? 'Removed' : 'Changed'}</span>}
       <div className="state-name">{displayName(data.state)}</div>
-      {severity && (
+      {severity && !change && (
         <span className={`issue-count is-${severity}`} aria-label={`${issues.length} problems`}>
           {issues.filter((issue) => issue.severity !== 'info').length}
         </span>

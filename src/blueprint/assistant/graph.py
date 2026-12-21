@@ -12,7 +12,8 @@ is returned for a person to review and accept; nothing is saved automatically.
 from __future__ import annotations
 
 import operator
-from typing import Annotated, Any, TypedDict
+from collections.abc import Iterator
+from typing import Annotated, Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -127,6 +128,17 @@ def build_assistant(model: ChatModel) -> CompiledStateGraph[Any, Any, Any, Any]:
     return graph.compile()
 
 
+class Progress(BaseModel):
+    """One step of a generation, streamed to the editor while the assistant works."""
+
+    type: Literal["drafting", "checked", "result"]
+    attempt: int = 0
+    max_attempts: int = 0
+    errors: int = 0
+    warnings: int = 0
+    result: GenerationResult | None = None
+
+
 def generate_spec(
     model: ChatModel,
     requirements: str,
@@ -136,16 +148,63 @@ def generate_spec(
     max_attempts: int = 3,
 ) -> GenerationResult:
     """Draft (or refine) a specification and repair it with validator feedback."""
+    for progress in stream_generation(
+        model, requirements, base_spec=base_spec, feedback=feedback, max_attempts=max_attempts
+    ):
+        if progress.result is not None:
+            return progress.result
+    raise AssertionError("the assistant graph ended without a result")  # pragma: no cover
+
+
+def stream_generation(
+    model: ChatModel,
+    requirements: str,
+    *,
+    base_spec: WorkflowSpec | None = None,
+    feedback: str = "",
+    max_attempts: int = 3,
+) -> Iterator[Progress]:
+    """Like :func:`generate_spec`, but report each draft and check as it happens.
+
+    Yields ``drafting`` before each call to the model, ``checked`` after the
+    validator has scored a draft, and finally one ``result``.
+    """
     base = base_spec.model_dump(mode="json", exclude_defaults=True) if base_spec else None
+    limit = max(1, max_attempts)
     initial: AssistantState = {
         "requirements": requirements,
         "base_spec": base,
         "feedback": feedback,
-        "max_attempts": max(1, max_attempts),
+        "max_attempts": limit,
         "attempts": [],
     }
-    final: AssistantState = build_assistant(model).invoke(initial)  # type: ignore[assignment]
+    final: AssistantState = dict(initial)  # type: ignore[assignment]
+    yield Progress(type="drafting", attempt=1, max_attempts=limit)
+    for update in build_assistant(model).stream(initial, stream_mode="updates"):
+        for node, changes in update.items():
+            for key, value in (changes or {}).items():
+                if key == "attempts":
+                    final["attempts"] = [*final.get("attempts", []), *value]
+                else:
+                    final[key] = value  # type: ignore[literal-required]
+            if node == "validate":
+                [attempt] = changes["attempts"]
+                yield Progress(
+                    type="checked",
+                    attempt=attempt.number,
+                    max_attempts=limit,
+                    errors=attempt.errors,
+                    warnings=attempt.warnings,
+                )
+                report = changes["report"]
+                if (report.errors or report.warnings) and attempt.number < limit:
+                    yield Progress(type="drafting", attempt=attempt.number + 1, max_attempts=limit)
+    yield Progress(type="result", result=_result(model, base_spec, final))
 
+
+def _result(
+    model: ChatModel, base_spec: WorkflowSpec | None, final: AssistantState
+) -> GenerationResult:
     document = final.get("best_document")
     report = final.get("best_report") or final["report"]
     spec = _parse_if_possible(document) if document else None

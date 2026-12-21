@@ -13,6 +13,7 @@ import {
   type EdgeTypes,
 } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import type { DraftDiff } from '@/lib/diff';
 import { EditorContext, type EditorView, type SimulationView } from '@/lib/editorContext';
 import {
   NODE_HEIGHT,
@@ -42,10 +43,14 @@ interface CanvasProps {
   selection: Selection;
   onSelect: (selection: Selection) => void;
   onChange: (spec: WorkflowSpec) => void;
+  /** An assistant draft being previewed: the canvas shows it read-only. */
+  diff?: DraftDiff | null;
   children?: ReactNode;
 }
 
-export function Canvas({ spec, issues, simulation, selection, onSelect, onChange, children }: CanvasProps) {
+export function Canvas({ spec, issues, simulation, selection, onSelect, onChange: edit, diff = null, children }: CanvasProps) {
+  const readOnly = diff !== null;
+  const onChange = useCallback((next: WorkflowSpec) => !readOnly && edit(next), [readOnly, edit]);
   const [nodes, setNodes, onNodesChange] = useNodesState<StateNodeType>([]);
   const [hovered, setHovered] = useState<string | null>(null);
   const { screenToFlowPosition, fitView } = useReactFlow();
@@ -114,13 +119,14 @@ export function Canvas({ spec, issues, simulation, selection, onSelect, onChange
       issues: byElement,
       simulation,
       focus,
-      selectTransition: (id) => onSelect({ kind: 'transition', id }),
+      diff,
+      selectTransition: (id) => !readOnly && onSelect({ kind: 'transition', id }),
     };
-  }, [issues, simulation, hovered, spec.transitions, onSelect]);
+  }, [issues, simulation, hovered, spec.transitions, onSelect, diff, readOnly]);
 
   return (
     <EditorContext.Provider value={view}>
-      <div className="canvas" onDoubleClick={handleDoubleClick}>
+      <div className={`canvas${readOnly ? ' is-preview' : ''}`} onDoubleClick={readOnly ? undefined : handleDoubleClick}>
         <ArrowMarkers />
         <ReactFlow
           nodes={nodes}
@@ -129,8 +135,11 @@ export function Canvas({ spec, issues, simulation, selection, onSelect, onChange
           edgeTypes={edgeTypes}
           onNodesChange={handleNodesChange}
           onConnect={handleConnect}
-          onNodeClick={(_, node) => onSelect({ kind: 'state', id: node.id })}
-          onEdgeClick={(_, edge) => onSelect({ kind: 'transition', id: edge.id })}
+          onNodeClick={(_, node) => !readOnly && onSelect({ kind: 'state', id: node.id })}
+          onEdgeClick={(_, edge) => !readOnly && onSelect({ kind: 'transition', id: edge.id })}
+          nodesDraggable={!readOnly}
+          nodesConnectable={!readOnly}
+          deleteKeyCode={readOnly ? null : undefined}
           onPaneClick={() => onSelect(null)}
           onNodeMouseEnter={(_, node) => setHovered(node.id)}
           onNodeMouseLeave={() => setHovered(null)}
@@ -156,6 +165,7 @@ export function Canvas({ spec, issues, simulation, selection, onSelect, onChange
           <Background id="grid" variant={BackgroundVariant.Lines} gap={24} lineWidth={1} color="var(--grid-line)" />
           <Background id="marks" variant={BackgroundVariant.Cross} gap={120} size={7} lineWidth={1} color="var(--grid-cross)" />
           <Controls showInteractive={false} position="bottom-left" />
+          {!readOnly && (
           <Panel position="top-left" className="canvas-tools">
             <button type="button" onClick={() => applyLayout(tidyLayout)}>
               Tidy layout
@@ -167,6 +177,7 @@ export function Canvas({ spec, issues, simulation, selection, onSelect, onChange
               Fit
             </button>
           </Panel>
+          )}
           {children}
         </ReactFlow>
       </div>
@@ -176,7 +187,15 @@ export function Canvas({ spec, issues, simulation, selection, onSelect, onChange
 
 /** Arrowheads for each edge state; referenced by id from the edge paths. */
 function ArrowMarkers() {
-  const colours = { ink: 'var(--edge)', selected: 'var(--highlight)', active: 'var(--go)', error: 'var(--pencil)' };
+  const colours = {
+    ink: 'var(--edge)',
+    selected: 'var(--highlight)',
+    active: 'var(--go)',
+    error: 'var(--pencil)',
+    added: 'var(--go)',
+    removed: 'var(--pencil)',
+    changed: 'var(--amber)',
+  };
   return (
     <svg className="markers" aria-hidden="true">
       <defs>

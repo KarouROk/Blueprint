@@ -5,6 +5,7 @@ import type {
   ScenarioSuite,
   SimulationResult,
   SpecSummary,
+  Progress,
   Step,
   TemplateSummary,
   ValidationReport,
@@ -38,6 +39,31 @@ function describe(detail: unknown, status: number): string {
   return `Request failed (${status})`;
 }
 
+/** POST and read a newline-delimited JSON stream, calling onLine for each object. */
+async function stream<T>(path: string, body: unknown, onLine: (line: T) => void, signal?: AbortSignal) {
+  const response = await fetch(`/api${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!response.ok || !response.body) {
+    const payload = await response.json().catch(() => null);
+    throw new ApiError(describe(payload?.detail, response.status));
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (value) buffer += value;
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) if (line.trim()) onLine(JSON.parse(line) as T);
+    if (done) break;
+  }
+  if (buffer.trim()) onLine(JSON.parse(buffer) as T);
+}
+
 export const api = {
   listSpecs: () => request<SpecSummary[]>('GET', '/specs'),
   getSpec: (id: string) => request<WorkflowSpec>('GET', `/specs/${encodeURIComponent(id)}`),
@@ -63,4 +89,10 @@ export const api = {
       requirements,
       base_spec: baseSpec,
     }),
+  generateStream: (
+    requirements: string,
+    baseSpec: WorkflowSpec | null,
+    onProgress: (progress: Progress) => void,
+    signal?: AbortSignal,
+  ) => stream<Progress>('/assistant/generate/stream', { requirements, base_spec: baseSpec }, onProgress, signal),
 };
