@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field
 
 from blueprint.api.context import current_user
 from blueprint.cloud.auth import User
+from blueprint.cloud.billing import Billing, BillingError
 from blueprint.cloud.db import Database, Org
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 
 class AuthConfig(BaseModel):
@@ -145,11 +148,75 @@ def revoke(org_id: UUID, token: str, db: DatabaseDep, user: UserDep) -> Response
 
 
 @router.delete("/orgs/{org_id}/members/{member_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_member(org_id: UUID, member_id: UUID, db: DatabaseDep, user: UserDep) -> Response:
-    db.remove_member(db.org(user, org_id), member_id)
+def remove_member(
+    org_id: UUID,
+    member_id: UUID,
+    request: Request,
+    tasks: BackgroundTasks,
+    db: DatabaseDep,
+    user: UserDep,
+) -> Response:
+    org = db.org(user, org_id)
+    db.remove_member(org, member_id)
+    _sync_seats(request, tasks, org)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/invitations/{token}/accept")
-def accept(token: str, db: DatabaseDep, user: UserDep) -> OrgOut:
-    return _out(db.accept(user, token))
+def accept(
+    token: str, request: Request, tasks: BackgroundTasks, db: DatabaseDep, user: UserDep
+) -> OrgOut:
+    org = db.accept(user, token)
+    _sync_seats(request, tasks, org)
+    return _out(org)
+
+
+# --------------------------------------------------------------------------- billing
+
+
+def billing(request: Request) -> Billing:
+    service: Billing | None = request.app.state.billing
+    if service is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Billing is not set up on this server.")
+    return service
+
+
+BillingDep = Annotated[Billing, Depends(billing)]
+
+
+class Redirect(BaseModel):
+    url: str
+
+
+@router.post("/orgs/{org_id}/billing/checkout")
+def checkout(org_id: UUID, service: BillingDep, db: DatabaseDep, user: UserDep) -> Redirect:
+    """Start a subscription to the Team plan, paid per member."""
+    return Redirect(url=service.checkout(db.org(user, org_id), user))
+
+
+@router.post("/orgs/{org_id}/billing/portal")
+def portal(org_id: UUID, service: BillingDep, db: DatabaseDep, user: UserDep) -> Redirect:
+    """Manage the card, invoices or cancel, on Stripe."""
+    return Redirect(url=service.portal(db.org(user, org_id)))
+
+
+@router.post("/billing/webhook", include_in_schema=False)
+async def webhook(request: Request, service: BillingDep) -> dict[str, str]:
+    """Stripe calls this when a subscription starts, changes or ends."""
+    payload = await request.body()
+    kind = service.handle(payload, request.headers.get("stripe-signature", ""))
+    return {"received": kind}
+
+
+def _sync_seats(request: Request, tasks: BackgroundTasks, org: Org) -> None:
+    service: Billing | None = request.app.state.billing
+    if service is not None:
+        tasks.add_task(_sync_quietly, service, org)
+
+
+def _sync_quietly(service: Billing, org: Org) -> None:
+    try:
+        service.sync_seats(org)
+    except BillingError:
+        # The next change, or the customer portal, brings the seat count back in line.
+        log.exception("Could not update the seat count of organisation %s", org.id)

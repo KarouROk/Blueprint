@@ -24,6 +24,8 @@
   validate changed specifications, annotate the diff and comment a summary.
 - **Accounts and teams.** A hosted mode on Supabase with sign-in,
   organisations, invitations and a version saved on every change.
+- **Billing.** Stripe Checkout and customer portal for a per-seat Team plan,
+  with webhooks that keep each organisation's plan and seat count in step.
 
 ## Next
 

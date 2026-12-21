@@ -229,7 +229,8 @@ By default Blueprint is a local tool that works on a folder of JSON files. Set
 `BLUEPRINT_DATABASE_URL` and the Supabase settings and it becomes a hosted app:
 people sign in with an email link or GitHub, work in organisations, invite their
 team, and every save keeps a version in Postgres. The Supabase free plan is
-enough to start. See [docs/hosting.md](docs/hosting.md).
+enough to start. Add Stripe keys to sell a per-seat Team plan. See
+[docs/hosting.md](docs/hosting.md).
 
 ## Security
 

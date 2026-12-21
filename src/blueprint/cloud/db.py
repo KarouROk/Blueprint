@@ -281,14 +281,40 @@ class Database:
         customer: str | None = None,
         subscription: str | None = None,
     ) -> None:
+        # Enterprise contracts are set by hand and never changed by a webhook.
         with self.tx() as conn:
             conn.execute(
-                "update organizations set plan = %s, subscription_status = %s,"
+                "update organizations"
+                " set plan = case when plan = 'enterprise' then plan else %s end,"
+                " subscription_status = %s,"
                 " stripe_customer_id = coalesce(%s, stripe_customer_id),"
                 " stripe_subscription_id = coalesce(%s, stripe_subscription_id)"
                 " where id = %s",
                 (plan, status, customer, subscription, org_id),
             )
+
+    def set_customer(self, org_id: UUID, customer: str) -> None:
+        with self.tx() as conn:
+            conn.execute(
+                "update organizations set stripe_customer_id = %s where id = %s",
+                (customer, org_id),
+            )
+
+    def stripe_subscription(self, org_id: UUID) -> str | None:
+        with self.tx() as conn:
+            row = conn.execute(
+                "select stripe_subscription_id from organizations where id = %s", (org_id,)
+            ).fetchone()
+        return row["stripe_subscription_id"] if row else None
+
+    def member_count(self, org_id: UUID) -> int:
+        with self.tx() as conn:
+            row = _one(
+                conn.execute(
+                    "select count(*) as n from memberships where org_id = %s", (org_id,)
+                ).fetchone()
+            )
+        return int(row["n"])
 
     def org_by_customer(self, customer: str) -> UUID | None:
         with self.tx() as conn:

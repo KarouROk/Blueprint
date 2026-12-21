@@ -62,6 +62,18 @@ class Settings(BaseSettings):
     public_url: str = "http://127.0.0.1:8000"
     """Where users reach this server; used in invitation and checkout links."""
 
+    # --- Billing (Stripe) ----------------------------------------------------------
+
+    stripe_secret_key: SecretStr | None = None
+    """Secret API key. Billing, and the free plan's limits, apply only when all three
+    Stripe settings are set; a hosted server without them has no limits."""
+
+    stripe_webhook_secret: SecretStr | None = None
+    """Signing secret of the webhook endpoint (whsec_...)."""
+
+    stripe_price_team: str | None = None
+    """Recurring per-seat price of the Team plan (price_...)."""
+
     @property
     def hosted(self) -> bool:
         return self.database_url is not None

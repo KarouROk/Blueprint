@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Brand } from '@/components/Brand';
 import { HeroSheet } from '@/components/HeroSheet';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { api } from '@/lib/api';
+import { loadConfig } from '@/lib/session';
 
 const steps = [
   {
@@ -54,7 +55,7 @@ const plans = [
     name: 'Team',
     price: 'CHF 29',
     unit: 'per user per month',
-    features: ['Hosted workspaces for your team', 'Version history and change review', 'Assistant included, no keys to manage', 'GitHub pull-request checks', 'Commercial use'],
+    features: ['Hosted workspaces for your team', 'Every save kept as a version', 'Assistant included, no keys to manage', 'GitHub pull-request checks', 'Commercial use'],
     cta: { label: 'Join the waitlist', href: '#waitlist' },
     featured: true,
   },
@@ -68,6 +69,16 @@ const plans = [
 ];
 
 export function Landing() {
+  // Once this server takes payments, the Team plan starts with signing in.
+  const [billing, setBilling] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    void loadConfig().then((config) => !cancelled && setBilling(config.billing));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <div className="landing">
       <header className="app-header landing-header">
@@ -180,9 +191,15 @@ export function Landing() {
                     <li key={feature}>{feature}</li>
                   ))}
                 </ul>
-                <a href={plan.cta.href} className={`button${plan.featured ? ' is-primary' : ''}`}>
-                  {plan.cta.label}
-                </a>
+                {billing && plan.name === 'Team' ? (
+                  <a href="/app/team/" className="button is-primary">
+                    Start with Team
+                  </a>
+                ) : (
+                  <a href={plan.cta.href} className={`button${plan.featured ? ' is-primary' : ''}`}>
+                    {plan.cta.label}
+                  </a>
+                )}
               </div>
             ))}
           </div>

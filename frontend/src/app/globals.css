@@ -3233,3 +3233,48 @@ a.button:not(.is-primary):hover {
   font-size: 13px;
   text-transform: capitalize;
 }
+
+/* Plan and billing on the Team page */
+.plan-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 10px;
+}
+
+.plan-card p {
+  margin: 0;
+}
+
+.plan-card .muted {
+  margin-top: 4px;
+}
+
+.plan-name {
+  font: 600 15px/1.3 var(--font-display);
+}
+
+.plan-team {
+  border-color: color-mix(in srgb, var(--highlight) 45%, var(--rule-strong));
+  background: color-mix(in srgb, var(--highlight) 4%, transparent);
+}
+
+.plan-warning {
+  margin-top: 8px !important;
+  color: var(--amber);
+}
+
+.plan-card button {
+  flex: none;
+}
+
+@media (max-width: 560px) {
+  .plan-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

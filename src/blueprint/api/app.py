@@ -18,6 +18,7 @@ from blueprint.api.cloud_routes import router as cloud_router
 from blueprint.api.routes import router
 from blueprint.assistant import ChatModel, model_from_settings
 from blueprint.cloud.auth import AuthError, TokenVerifier
+from blueprint.cloud.billing import Billing, BillingError, SignatureError, Stripe
 from blueprint.cloud.db import AccessError, Database, NotFoundError, PostgresWaitlist
 from blueprint.settings import Settings
 from blueprint.store import LimitReachedError
@@ -55,6 +56,22 @@ def content_security_policy(ui_dir: Path | None, connect: tuple[str, ...] = ()) 
     )
 
 
+def _billing(settings: Settings, database: Database) -> Billing | None:
+    """Stripe billing, and with it the free plan's limits, when it is configured."""
+    if not (settings.stripe_secret_key and settings.stripe_webhook_secret):
+        return None
+    if not settings.stripe_price_team:
+        return None
+    database.enforce_plans = True
+    return Billing(
+        Stripe(settings.stripe_secret_key.get_secret_value()),
+        database,
+        price=settings.stripe_price_team,
+        webhook_secret=settings.stripe_webhook_secret.get_secret_value(),
+        public_url=settings.public_url,
+    )
+
+
 def create_app(
     settings: Settings | None = None,
     chat_model: ChatModel | None = None,
@@ -73,6 +90,7 @@ def create_app(
     app.state.waitlist = FileWaitlist(settings.data_dir / "waitlist.jsonl")
     app.state.database = None
     app.state.verifier = None
+    app.state.billing = None
     if settings.hosted or database is not None:
         if not settings.supabase_url:
             raise ValueError("BLUEPRINT_SUPABASE_URL is required with BLUEPRINT_DATABASE_URL")
@@ -85,6 +103,7 @@ def create_app(
             settings.supabase_url, secret.get_secret_value() if secret else None
         )
         app.state.waitlist = PostgresWaitlist(database)
+        app.state.billing = _billing(settings, database)
     app.state.signup_limit = RateLimiter(limit=5, window=60)
     ui_dir = settings.resolved_ui_dir()
     origins = (settings.supabase_url.rstrip("/"),) if settings.supabase_url else ()
@@ -103,6 +122,8 @@ def create_app(
         (LimitReachedError, 402),
         (AccessError, 403),
         (NotFoundError, 404),
+        (SignatureError, 400),
+        (BillingError, 502),
     ]
     for error_type, code in errors:
 

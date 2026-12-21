@@ -119,6 +119,8 @@ export const api = {
     request<Invitation>('POST', `/orgs/${orgId}/invitations`, { email, role }),
   revokeInvitation: (orgId: string, token: string) => request<void>('DELETE', `/orgs/${orgId}/invitations/${token}`),
   removeMember: (orgId: string, userId: string) => request<void>('DELETE', `/orgs/${orgId}/members/${userId}`),
+  checkout: (orgId: string) => request<{ url: string }>('POST', `/orgs/${orgId}/billing/checkout`),
+  billingPortal: (orgId: string) => request<{ url: string }>('POST', `/orgs/${orgId}/billing/portal`),
   acceptInvitation: (token: string) => request<Org>('POST', `/invitations/${encodeURIComponent(token)}/accept`),
   joinWaitlist: (signup: { email: string; company?: string; role?: string; use_case?: string; website?: string }) =>
     request<{ ok: boolean }>('POST', '/waitlist', signup),

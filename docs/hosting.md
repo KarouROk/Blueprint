@@ -86,6 +86,51 @@ docker build -t blueprint .
 docker run --env-file .env -p 8000:8000 blueprint
 ```
 
+## 5. Take payments (optional)
+
+Without Stripe settings a hosted server has no plans and no limits, which suits a
+company running Blueprint for itself. To sell it, connect Stripe:
+
+1. In the Stripe dashboard, create a product **Blueprint Team** with a recurring
+   monthly price per unit, for example CHF 29. Copy the price ID (`price_...`).
+2. Under **Developers → Webhooks**, add an endpoint
+   `https://blueprint.example.com/api/billing/webhook` that listens for
+   `checkout.session.completed`, `customer.subscription.created`,
+   `customer.subscription.updated` and `customer.subscription.deleted`. Copy its
+   signing secret (`whsec_...`).
+3. Under **Settings → Billing → Customer portal**, allow customers to update
+   payment methods, see invoices and cancel.
+4. Set the three settings and restart:
+
+```bash
+BLUEPRINT_STRIPE_SECRET_KEY=sk_live_...
+BLUEPRINT_STRIPE_WEBHOOK_SECRET=whsec_...
+BLUEPRINT_STRIPE_PRICE_TEAM=price_...
+```
+
+With billing on, organisations start on the free plan (3 workflows, one person,
+no assistant). An owner or admin clicks **Upgrade to Team** on the Team page,
+pays on Stripe Checkout and comes back on the Team plan. Each member is a seat:
+the subscription quantity follows the member count, with prorated charges.
+A failed payment keeps the plan while Stripe retries (`past_due`); once the
+subscription is unpaid or cancelled the organisation returns to the free plan.
+Nothing is deleted: existing workflows and members stay and can still be edited,
+but new workflows beyond three, invitations and the assistant need the Team plan.
+
+Organisations on an enterprise contract are set by hand and webhooks never change
+them:
+
+```sql
+update organizations set plan = 'enterprise' where id = '<organisation id>';
+```
+
+To try it without real payments, use test-mode keys and forward events with the
+Stripe CLI:
+
+```bash
+stripe listen --forward-to localhost:8000/api/billing/webhook
+```
+
 ## How accounts work
 
 - Signing in for the first time creates a personal workspace.

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { AccountMenu, useAccount } from '@/components/Account';
 import { Brand } from '@/components/Brand';
+import { PlanSection } from '@/components/PlanSection';
 import { useFeedback } from '@/components/Feedback';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { api } from '@/lib/api';
@@ -105,6 +106,8 @@ export function TeamPage() {
             </p>
           </div>
         </div>
+
+        <PlanSection org={org} />
 
         {org.personal ? (
           <section className="settings-section">

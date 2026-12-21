@@ -4,7 +4,8 @@ import { ReactFlowProvider } from '@xyflow/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFeedback } from '@/components/Feedback';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
+import { reloadAt } from '@/lib/session';
 import { Canvas, type Selection } from '@/components/Canvas';
 import { PreviewBar } from '@/components/PreviewBar';
 import { Summary } from '@/components/Summary';
@@ -44,6 +45,16 @@ export function Editor() {
     (text: string, tone: 'info' | 'error' = 'info') => toast(text, { tone }),
     [toast],
   );
+  // A plan limit (402) comes with a way to lift it.
+  const fail = useCallback(
+    (error: unknown) =>
+      toast((error as Error).message, {
+        tone: 'error',
+        action:
+          error instanceof ApiError && error.status === 402 ? { label: 'See plans', run: () => reloadAt('/app/team/') } : undefined,
+      }),
+    [toast],
+  );
 
   const show = useCallback(
     (next: WorkflowSpec, saved: boolean) => {
@@ -78,10 +89,10 @@ export function Editor() {
         localStorage.setItem(LAST_SPEC_KEY, id);
         remember(id);
       } catch (error) {
-        flash((error as Error).message, 'error');
+        fail(error);
       }
     },
-    [show, flash, remember],
+    [show, fail, remember],
   );
 
   const query = params.toString();
@@ -116,7 +127,7 @@ export function Editor() {
           return;
         } catch (error) {
           if (cancelled) return;
-          flash((error as Error).message, 'error');
+          fail(error);
         }
       }
       if (newParam) {
@@ -138,14 +149,14 @@ export function Editor() {
         localStorage.setItem(LAST_SPEC_KEY, first.id);
         remember(first.id);
       } catch (error) {
-        if (!cancelled) flash((error as Error).message, 'error');
+        if (!cancelled) fail(error);
       }
     };
     void start();
     return () => {
       cancelled = true;
     };
-  }, [show, flash, remember, query]);
+  }, [show, flash, fail, remember, query]);
 
   const confirmDiscard = async () =>
     !dirty ||
@@ -166,9 +177,9 @@ export function Editor() {
       remember(spec.id);
       flash(`Saved ${spec.id}.json`);
     } catch (error) {
-      flash((error as Error).message, 'error');
+      fail(error);
     }
-  }, [spec, dirty, flash, remember]);
+  }, [spec, dirty, flash, fail, remember]);
 
   const remove = async () => {
     if (!spec) return;
@@ -192,11 +203,11 @@ export function Editor() {
             void api
               .saveSpec(deleted)
               .then(() => router.push(`/app/editor/?spec=${encodeURIComponent(deleted.id)}`))
-              .catch((error: Error) => flash(error.message, 'error')),
+              .catch(fail),
         },
       });
     } catch (error) {
-      flash((error as Error).message, 'error');
+      fail(error);
     }
   };
 
