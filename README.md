@@ -126,7 +126,7 @@ for every command: `review`, `scenarios`, `mermaid`, `diff`, `schema`, `serve`,
 - uses: actions/checkout@v7
   with:
     fetch-depth: 0
-- uses: KarouROk/Blueprint@main
+- uses: @v1
   with:
     paths: specs
 ```
