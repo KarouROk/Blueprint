@@ -1,0 +1,35 @@
+name: Bug report
+description: Something does not work as described.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce it
+      description: Steps, and the specification or command involved if you can share it.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `blueprint --version`, or the commit you run.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Editor
+        - Command line
+        - MCP server
+        - Assistant
+        - Pull request check
+        - Hosted workspace
+        - Other

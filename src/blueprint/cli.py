@@ -450,11 +450,7 @@ app.add_typer(db_app, name="db")
 
 @db_app.command("migrate")
 def db_migrate() -> None:
-    """Create or update the tables, using BLUEPRINT_DATABASE_URL.
-
-    On Supabase you can instead run `supabase db push`: the same SQL is linked
-    from supabase/migrations.
-    """
+    """Create or update the tables, using BLUEPRINT_DATABASE_URL."""
     from blueprint.cloud.db import Database
     from blueprint.settings import Settings
 
