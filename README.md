@@ -18,8 +18,7 @@ It works two ways:
 - **Locally, for free.** A visual editor, CLI, REST API and MCP server on a folder
   of JSON files. No account needed.
 - **Hosted, for teams.** Sign-in, shared workspaces, invitations, a version kept
-  on every save, the assistant included, and a per-seat Team plan through Stripe.
-  It runs on one container and a Supabase project ([deploy it](#deploy-for-a-team)).
+  on every save, the assistant included, and a per-seat Team plan.
 
 ![The Blueprint editor simulating an order and refund workflow](docs/images/editor-simulation.png)
 
@@ -241,31 +240,6 @@ evals/           benchmark cases for the assistant
 tests/           pytest suite
 docs/            architecture, specification format, roadmap
 ```
-
-## Deploy for a team
-
-Hosted mode needs three things, all of which have a free tier to start:
-
-1. **A Supabase project** for sign-in and Postgres. Use the transaction pooler
-   connection string (port 6543): on the free plan the direct host only answers
-   over IPv6. Create the tables with `blueprint db migrate` or `supabase db push`.
-2. **A container host** for the Docker image (Render, Fly.io, Railway, Cloud Run
-   or a VM). It serves the API, the editor and the landing page from one port.
-3. **Optionally, Stripe** for the paid Team plan. Without Stripe keys a hosted
-   server has no plans and no limits, which suits a company running it for itself.
-
-Then set the environment variables and point your domain at it:
-
-```bash
-BLUEPRINT_DATABASE_URL='postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres'
-BLUEPRINT_SUPABASE_URL=https://<ref>.supabase.co
-BLUEPRINT_SUPABASE_PUBLISHABLE_KEY=<publishable key>
-BLUEPRINT_PUBLIC_URL=https://blueprint.example.com
-```
-
-[docs/hosting.md](docs/hosting.md) walks through every step: the Supabase
-settings, sign-in redirects and the GitHub provider, the container, Stripe
-products and webhooks, and a checklist to confirm it all works.
 
 ## Security
 
