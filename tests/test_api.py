@@ -4,28 +4,13 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import shutil
 from pathlib import Path
 from typing import Any
 
-import pytest
 from fastapi.testclient import TestClient
 
 from blueprint.api import create_app
 from blueprint.settings import Settings
-from tests.conftest import SPECS_DIR
-
-
-@pytest.fixture
-def workspace(tmp_path: Path) -> Path:
-    shutil.copy(SPECS_DIR / "order_refund.json", tmp_path)
-    return tmp_path
-
-
-@pytest.fixture
-def client(workspace: Path) -> TestClient:
-    settings = Settings(workspace=workspace, ui_dir=workspace / "no-ui", max_request_bytes=200_000)
-    return TestClient(create_app(settings))
 
 
 def test_health_and_security_headers(client: TestClient) -> None:
@@ -38,6 +23,8 @@ def test_health_and_security_headers(client: TestClient) -> None:
 def test_list_and_get_specs(client: TestClient) -> None:
     [summary] = client.get("/api/specs").json()
     assert summary["id"] == "order_refund"
+    assert summary["updated_at"]
+    assert len(summary["preview"]["nodes"]) == summary["states"]
     spec = client.get("/api/specs/order_refund").json()
     assert spec["initial_state"] == "pending_payment"
     assert client.get("/api/specs/missing").status_code == 404
@@ -136,3 +123,11 @@ def test_serves_the_built_editor_with_a_csp(tmp_path: Path) -> None:
     script_src = policy.split("script-src ")[1].split(";")[0]
     assert script_src == f"'self' 'sha256-{digest}'"
     assert "unsafe-inline" not in script_src
+
+
+def test_the_csp_lets_the_page_reach_supabase_only_when_configured() -> None:
+    from blueprint.api.app import content_security_policy
+
+    assert "connect-src 'self';" in content_security_policy(None)
+    hosted = content_security_policy(None, ("https://abc.supabase.co",))
+    assert "connect-src 'self' https://abc.supabase.co;" in hosted

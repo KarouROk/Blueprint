@@ -93,6 +93,25 @@ export interface SpecSummary {
   errors: number;
   warnings: number;
   readable: boolean;
+  updated_at?: string | null;
+  preview?: Preview | null;
+}
+
+/** A thumbnail sketch of a workflow: positions in the unit square. */
+export interface Preview {
+  nodes: { x: number; y: number; initial: boolean; terminal: boolean }[];
+  edges: [number, number][];
+}
+
+export interface TemplateSummary {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  states: number;
+  transitions: number;
+  actors: string[];
+  preview: Preview;
 }
 
 export interface Step {
@@ -187,4 +206,48 @@ export interface GenerationResult {
 export interface AssistantStatus {
   enabled: boolean;
   model: string | null;
+}
+
+/** One line of the streamed assistant response. */
+export type Progress =
+  | { type: 'drafting'; attempt: number; max_attempts: number }
+  | { type: 'checked'; attempt: number; max_attempts: number; errors: number; warnings: number }
+  | { type: 'result'; result: GenerationResult }
+  | { type: 'error'; detail: string };
+
+// Hosted mode: accounts and organisations.
+export interface Org {
+  id: string;
+  name: string;
+  personal: boolean;
+  plan: 'free' | 'team' | 'enterprise';
+  role: 'owner' | 'admin' | 'member';
+  subscription_status?: string | null;
+}
+
+export interface Me {
+  id: string;
+  email: string;
+  orgs: Org[];
+}
+
+export interface Member {
+  user_id: string;
+  email: string;
+  role: Org['role'];
+  created_at: string;
+}
+
+export interface Invitation {
+  token: string;
+  email: string;
+  role: 'admin' | 'member';
+  created_at: string;
+  url: string;
+}
+
+export interface Team {
+  org: Org;
+  members: Member[];
+  invitations: Invitation[];
 }

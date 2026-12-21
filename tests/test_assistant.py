@@ -12,7 +12,13 @@ from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
 from blueprint.api import create_app
-from blueprint.assistant import LLMError, OpenAICompatibleModel, generate_spec, model_from_settings
+from blueprint.assistant import (
+    LLMError,
+    OpenAICompatibleModel,
+    generate_spec,
+    model_from_settings,
+    stream_generation,
+)
 from blueprint.assistant.llm import extract_json
 from blueprint.cli import app as cli
 from blueprint.settings import Settings
@@ -178,3 +184,51 @@ def test_cli_generate_saves_after_confirmation(
     accepted = CliRunner().invoke(cli, ["generate", "A switch.", "--out", str(target)], input="y\n")
     assert accepted.exit_code == 0
     assert WorkflowSpec.model_validate_json(target.read_text()).id == "light_switch"
+
+
+def test_stream_generation_reports_each_draft_and_check() -> None:
+    model = ScriptedModel(broken_document(), minimal_document())
+    events = list(stream_generation(model, "A switch.", max_attempts=3))
+    assert [(e.type, e.attempt) for e in events] == [
+        ("drafting", 1),
+        ("checked", 1),
+        ("drafting", 2),
+        ("checked", 2),
+        ("result", 0),
+    ]
+    assert events[1].errors == 1 and events[3].errors == 0
+    result = events[-1].result
+    assert result is not None and result.spec is not None
+    assert [a.number for a in result.attempts] == [1, 2]
+
+
+def test_stream_stops_drafting_when_attempts_run_out() -> None:
+    events = list(stream_generation(ScriptedModel(broken_document()), "x", max_attempts=1))
+    assert [e.type for e in events] == ["drafting", "checked", "result"]
+
+
+def test_api_generate_stream(tmp_path: Path) -> None:
+    model = ScriptedModel(broken_document(), minimal_document())
+    client = TestClient(create_app(Settings(workspace=tmp_path), chat_model=model))
+    response = client.post("/api/assistant/generate/stream", json={"requirements": "A switch."})
+    assert response.headers["content-type"].startswith("application/x-ndjson")
+    lines = [json.loads(line) for line in response.text.splitlines()]
+    assert [line["type"] for line in lines] == [
+        "drafting",
+        "checked",
+        "drafting",
+        "checked",
+        "result",
+    ]
+    assert lines[-1]["result"]["spec"]["id"] == "light_switch"
+
+
+def test_api_generate_stream_reports_provider_failures(tmp_path: Path) -> None:
+    class Failing(ScriptedModel):
+        def complete(self, messages: Any) -> str:
+            raise LLMError("provider down")
+
+    client = TestClient(create_app(Settings(workspace=tmp_path), chat_model=Failing()))
+    response = client.post("/api/assistant/generate/stream", json={"requirements": "x"})
+    lines = [json.loads(line) for line in response.text.splitlines()]
+    assert lines[-1] == {"type": "error", "detail": "provider down"}

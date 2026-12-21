@@ -1,4 +1,5 @@
 import type { SpecSummary } from '@/lib/types';
+import { Brand } from './Brand';
 import { ThemeToggle } from './ThemeToggle';
 
 interface ToolbarProps {
@@ -7,7 +8,6 @@ interface ToolbarProps {
   dirty: boolean;
   canUndo: boolean;
   canRedo: boolean;
-  message: { text: string; tone: 'info' | 'error' } | null;
   onOpen: (id: string) => void;
   onNew: () => void;
   onSave: () => void;
@@ -17,19 +17,12 @@ interface ToolbarProps {
 }
 
 export function Toolbar(props: ToolbarProps) {
-  const { specs, currentId, dirty, message } = props;
+  const { specs, currentId, dirty } = props;
   const unsavedNew = currentId !== null && !specs.some((s) => s.id === currentId);
   return (
     <header className="toolbar">
-      <div className="brand">
-        <svg viewBox="0 0 32 32" aria-hidden="true">
-          <circle cx="8" cy="16" r="3.5" />
-          <path d="M11.5 16h6" />
-          <rect x="18" y="10" width="11" height="12" rx="3.5" />
-        </svg>
-        <span>Blueprint</span>
-      </div>
-
+      <Brand />
+      <span className="crumb-sep" aria-hidden="true">/</span>
       <label className="spec-picker">
         <span className="visually-hidden">Specification</span>
         <select value={currentId ?? ''} onChange={(event) => props.onOpen(event.target.value)}>
@@ -43,9 +36,7 @@ export function Toolbar(props: ToolbarProps) {
         </select>
       </label>
 
-      <p className={`toolbar-message${message?.tone === 'error' ? ' is-error' : ''}`} role="status">
-        {message?.text}
-      </p>
+      <div className="toolbar-spacer" />
 
       <div className="toolbar-actions">
         <div className="toolbar-group">

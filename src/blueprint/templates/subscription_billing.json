@@ -1,0 +1,196 @@
+{
+  "id": "subscription_billing",
+  "name": "Subscription billing",
+  "version": "1.0.0",
+  "description": "A SaaS subscription from free trial to paid plan, with failed renewals, dunning, pauses and cancellation.",
+  "initial_state": "trialing",
+  "states": [
+    {
+      "id": "trialing",
+      "name": "Trialing",
+      "description": "The customer is on a free trial and has not been charged yet."
+    },
+    {
+      "id": "active",
+      "name": "Active",
+      "description": "The subscription is paid and renews every billing period."
+    },
+    {
+      "id": "past_due",
+      "name": "Past due",
+      "description": "A renewal payment failed. The customer keeps access while we retry."
+    },
+    {
+      "id": "paused",
+      "name": "Paused",
+      "description": "The customer paused billing. No access and no charges."
+    },
+    {
+      "id": "canceled",
+      "name": "Canceled",
+      "description": "The subscription has ended.",
+      "terminal": true
+    }
+  ],
+  "events": [
+    {
+      "id": "convert",
+      "description": "The trial ends and the first payment succeeds."
+    },
+    {
+      "id": "trial_expired",
+      "description": "The trial ends without a payment method."
+    },
+    {
+      "id": "renewal_failed",
+      "description": "The payment provider declines a renewal."
+    },
+    {
+      "id": "payment_recovered",
+      "description": "A retried renewal succeeds."
+    },
+    {
+      "id": "dunning_exhausted",
+      "description": "Every retry has failed."
+    },
+    {
+      "id": "pause",
+      "description": "The customer pauses their subscription."
+    },
+    {
+      "id": "resume",
+      "description": "The customer resumes a paused subscription."
+    },
+    {
+      "id": "cancel",
+      "description": "The customer cancels."
+    }
+  ],
+  "actors": [
+    {
+      "id": "customer",
+      "name": "Customer"
+    },
+    {
+      "id": "billing_system",
+      "name": "Billing system",
+      "description": "Scheduled jobs and payment webhooks."
+    }
+  ],
+  "variables": [
+    {
+      "id": "has_payment_method",
+      "type": "boolean",
+      "default": false,
+      "description": "Whether a card or mandate is on file."
+    },
+    {
+      "id": "failed_attempts",
+      "type": "number",
+      "default": 0,
+      "description": "Renewal attempts that failed in a row."
+    },
+    {
+      "id": "months_paused",
+      "type": "number",
+      "default": 0,
+      "description": "How long the subscription has been paused."
+    }
+  ],
+  "transitions": [
+    {
+      "id": "convert_trial",
+      "source": "trialing",
+      "target": "active",
+      "event": "convert",
+      "actor": "billing_system",
+      "guard": "has_payment_method"
+    },
+    {
+      "id": "expire_trial",
+      "source": "trialing",
+      "target": "canceled",
+      "event": "trial_expired",
+      "actor": "billing_system",
+      "guard": "not has_payment_method"
+    },
+    {
+      "id": "cancel_trial",
+      "source": "trialing",
+      "target": "canceled",
+      "event": "cancel",
+      "actor": "customer"
+    },
+    {
+      "id": "renewal_failed",
+      "source": "active",
+      "target": "past_due",
+      "event": "renewal_failed",
+      "actor": "billing_system"
+    },
+    {
+      "id": "recover_payment",
+      "source": "past_due",
+      "target": "active",
+      "event": "payment_recovered",
+      "actor": "billing_system"
+    },
+    {
+      "id": "give_up_dunning",
+      "source": "past_due",
+      "target": "canceled",
+      "event": "dunning_exhausted",
+      "actor": "billing_system",
+      "guard": "failed_attempts >= 4",
+      "description": "After four failed retries the subscription is canceled."
+    },
+    {
+      "id": "pause_subscription",
+      "source": "active",
+      "target": "paused",
+      "event": "pause",
+      "actor": "customer"
+    },
+    {
+      "id": "resume_subscription",
+      "source": "paused",
+      "target": "active",
+      "event": "resume",
+      "actor": "customer",
+      "guard": "months_paused <= 3",
+      "description": "A subscription can be paused for at most three months."
+    },
+    {
+      "id": "cancel_active",
+      "source": "active",
+      "target": "canceled",
+      "event": "cancel",
+      "actor": "customer"
+    },
+    {
+      "id": "cancel_past_due",
+      "source": "past_due",
+      "target": "canceled",
+      "event": "cancel",
+      "actor": "customer"
+    },
+    {
+      "id": "cancel_paused",
+      "source": "paused",
+      "target": "canceled",
+      "event": "cancel",
+      "actor": "customer"
+    }
+  ],
+  "rules": [
+    {
+      "id": "paid_plans_have_a_payment_method",
+      "condition": "has_payment_method",
+      "states": [
+        "active",
+        "past_due"
+      ],
+      "description": "Nobody is billed without a payment method on file."
+    }
+  ]
+}

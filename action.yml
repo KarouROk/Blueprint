@@ -1,0 +1,126 @@
+name: Blueprint review
+description: >-
+  Validate the workflow specifications changed in a pull request, annotate the
+  problems on the diff and keep one summary comment up to date.
+author: Karan Yadav
+branding:
+  icon: git-pull-request
+  color: blue
+
+inputs:
+  paths:
+    description: Files or folders to check, separated by spaces. Defaults to every JSON specification.
+    required: false
+    default: ""
+  base:
+    description: Branch or commit to compare with. Defaults to the pull request's base.
+    required: false
+    default: ""
+  strict:
+    description: Fail on warnings as well as errors.
+    required: false
+    default: "false"
+  comment:
+    description: Post or update a summary comment on the pull request.
+    required: false
+    default: "true"
+  token:
+    description: Token used to comment. Needs pull-requests write permission.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  passed:
+    description: "'true' when no changed specification has errors (or warnings, with strict)."
+    value: ${{ steps.review.outputs.passed }}
+  report:
+    description: Path of the Markdown report.
+    value: ${{ steps.review.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v7
+
+    - name: Find the base revision
+      id: base
+      shell: bash
+      env:
+        BASE_INPUT: ${{ inputs.base }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: |
+        # The comparison starts at the merge base, which needs history on both sides.
+        if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+          git fetch --quiet --no-tags --unshallow origin
+        fi
+        base="${BASE_INPUT:-$PR_BASE}"
+        if [ -z "$base" ]; then
+          base="origin/${DEFAULT_BRANCH:-main}"
+        fi
+        if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+          git fetch --quiet --no-tags origin "$base"
+        fi
+        echo "base=$base" >> "$GITHUB_OUTPUT"
+
+    - name: Review the changed specifications
+      id: review
+      shell: bash
+      env:
+        BASE: ${{ steps.base.outputs.base }}
+        PATHS: ${{ inputs.paths }}
+        STRICT: ${{ inputs.strict }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        report="$RUNNER_TEMP/blueprint-review.md"
+        args=(review --base "$BASE" --format github --out "$report")
+        if [ "$STRICT" = "true" ]; then
+          args+=(--strict)
+        fi
+        read -ra paths <<< "$PATHS"
+        set +e
+        uvx --quiet --from "$ACTION_PATH" blueprint "${args[@]}" "${paths[@]}"
+        status=$?
+        set -e
+        if [ -f "$report" ]; then
+          cat "$report" >> "$GITHUB_STEP_SUMMARY"
+        fi
+        echo "report=$report" >> "$GITHUB_OUTPUT"
+        echo "status=$status" >> "$GITHUB_OUTPUT"
+        if [ "$status" = "0" ]; then
+          echo "passed=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "passed=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Comment on the pull request
+      if: inputs.comment == 'true' && github.event.pull_request.number && steps.review.outputs.status != '2'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPO: ${{ github.repository }}
+        PR: ${{ github.event.pull_request.number }}
+        REPORT: ${{ steps.review.outputs.report }}
+      run: |
+        marker="<!-- blueprint-review -->"
+        ids=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" --paginate \
+          --jq ".[] | select(.body | startswith(\"$marker\")) | .id") || ids=""
+        existing="${ids%%$'\n'*}"
+        # Stay quiet on pull requests that never touched a specification.
+        if [ -z "$existing" ] && grep -q "No workflow specifications changed" "$REPORT"; then
+          exit 0
+        fi
+        if [ -n "$existing" ]; then
+          gh api --silent -X PATCH "repos/$REPO/issues/comments/$existing" -F body=@"$REPORT" \
+            || echo "::warning::Could not update the review comment. Pull requests from forks get a read-only token."
+        else
+          gh api --silent "repos/$REPO/issues/$PR/comments" -F body=@"$REPORT" \
+            || echo "::warning::Could not comment. Pull requests from forks get a read-only token."
+        fi
+
+    - name: Fail when specifications have errors
+      if: steps.review.outputs.status != '0'
+      shell: bash
+      env:
+        STATUS: ${{ steps.review.outputs.status }}
+      run: exit "$STATUS"

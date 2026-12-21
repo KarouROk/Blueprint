@@ -27,8 +27,10 @@ RUN uv sync --locked --no-dev
 COPY specs ./specs
 COPY --from=editor /editor/out ./frontend/out
 
-# Run as an unprivileged user that can only write to the specification folder.
-RUN useradd --create-home --uid 10001 blueprint && chown -R blueprint /app/specs
+# Run as an unprivileged user that can only write to the specification and data folders.
+RUN useradd --create-home --uid 10001 blueprint \
+    && mkdir -p /app/.blueprint \
+    && chown -R blueprint /app/specs /app/.blueprint
 USER blueprint
 
 EXPOSE 8000

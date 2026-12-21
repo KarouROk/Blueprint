@@ -1,0 +1,192 @@
+{
+  "id": "support_ticket",
+  "name": "Support ticket",
+  "version": "1.0.0",
+  "description": "A customer support ticket from first contact to closure, with escalation, waiting on the customer and reopening.",
+  "initial_state": "new",
+  "states": [
+    {
+      "id": "new",
+      "name": "New",
+      "description": "The ticket arrived and nobody owns it yet."
+    },
+    {
+      "id": "assigned",
+      "name": "Assigned",
+      "description": "An agent owns the ticket and is working on it."
+    },
+    {
+      "id": "waiting_on_customer",
+      "name": "Waiting on customer",
+      "description": "The agent needs more information from the customer."
+    },
+    {
+      "id": "escalated",
+      "name": "Escalated",
+      "description": "Engineering is investigating."
+    },
+    {
+      "id": "resolved",
+      "name": "Resolved",
+      "description": "The agent proposed a solution. The customer can still reopen."
+    },
+    {
+      "id": "closed",
+      "name": "Closed",
+      "description": "The ticket is archived.",
+      "terminal": true
+    }
+  ],
+  "events": [
+    {
+      "id": "assign",
+      "description": "An agent takes the ticket."
+    },
+    {
+      "id": "ask_customer",
+      "description": "The agent asks the customer a question."
+    },
+    {
+      "id": "customer_replied",
+      "description": "The customer answers."
+    },
+    {
+      "id": "escalate",
+      "description": "The agent escalates to engineering."
+    },
+    {
+      "id": "fix_shipped",
+      "description": "Engineering ships a fix."
+    },
+    {
+      "id": "resolve",
+      "description": "The agent marks the ticket resolved."
+    },
+    {
+      "id": "reopen",
+      "description": "The customer says the problem is not solved."
+    },
+    {
+      "id": "close",
+      "description": "The ticket is closed."
+    }
+  ],
+  "actors": [
+    {
+      "id": "customer",
+      "name": "Customer"
+    },
+    {
+      "id": "agent",
+      "name": "Support agent"
+    },
+    {
+      "id": "engineer",
+      "name": "Engineer"
+    },
+    {
+      "id": "automation",
+      "name": "Automation",
+      "description": "Scheduled job that closes quiet tickets."
+    }
+  ],
+  "variables": [
+    {
+      "id": "priority",
+      "type": "string",
+      "default": "normal",
+      "description": "low, normal, high or urgent."
+    },
+    {
+      "id": "days_since_resolved",
+      "type": "number",
+      "default": 0,
+      "description": "Days since the ticket was resolved."
+    },
+    {
+      "id": "days_waiting",
+      "type": "number",
+      "default": 0,
+      "description": "Days the ticket has waited on the customer."
+    }
+  ],
+  "transitions": [
+    {
+      "id": "assign_ticket",
+      "source": "new",
+      "target": "assigned",
+      "event": "assign",
+      "actor": "agent"
+    },
+    {
+      "id": "ask_for_details",
+      "source": "assigned",
+      "target": "waiting_on_customer",
+      "event": "ask_customer",
+      "actor": "agent"
+    },
+    {
+      "id": "customer_answers",
+      "source": "waiting_on_customer",
+      "target": "assigned",
+      "event": "customer_replied",
+      "actor": "customer"
+    },
+    {
+      "id": "close_unanswered",
+      "source": "waiting_on_customer",
+      "target": "closed",
+      "event": "close",
+      "actor": "automation",
+      "guard": "days_waiting >= 14",
+      "description": "Tickets without an answer for two weeks are closed."
+    },
+    {
+      "id": "escalate_ticket",
+      "source": "assigned",
+      "target": "escalated",
+      "event": "escalate",
+      "actor": "agent",
+      "guard": "priority in [\"high\", \"urgent\"]",
+      "description": "Only high and urgent tickets go to engineering."
+    },
+    {
+      "id": "fix_available",
+      "source": "escalated",
+      "target": "assigned",
+      "event": "fix_shipped",
+      "actor": "engineer"
+    },
+    {
+      "id": "resolve_ticket",
+      "source": "assigned",
+      "target": "resolved",
+      "event": "resolve",
+      "actor": "agent"
+    },
+    {
+      "id": "reopen_ticket",
+      "source": "resolved",
+      "target": "assigned",
+      "event": "reopen",
+      "actor": "customer",
+      "guard": "days_since_resolved <= 7"
+    },
+    {
+      "id": "close_resolved",
+      "source": "resolved",
+      "target": "closed",
+      "event": "close",
+      "actor": "automation",
+      "guard": "days_since_resolved > 7"
+    }
+  ],
+  "rules": [
+    {
+      "id": "known_priority",
+      "condition": "priority in [\"low\", \"normal\", \"high\", \"urgent\"]",
+      "states": [],
+      "description": "Priority is always one of the four levels."
+    }
+  ]
+}

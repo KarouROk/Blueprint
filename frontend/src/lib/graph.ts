@@ -9,7 +9,7 @@ import type { Position, State, Transition, WorkflowSpec } from './types';
 export const NODE_WIDTH = 176;
 export const NODE_HEIGHT = 46;
 
-export type StateNodeData = { state: State; initial: boolean };
+export type StateNodeData = { state: State; initial: boolean; order?: number };
 export type StateNode = Node<StateNodeData, 'state'>;
 export type TransitionEdgeData = { transition: Transition; offset: number };
 export type TransitionEdge = Edge<TransitionEdgeData, 'transition'>;
@@ -18,14 +18,14 @@ export function buildNodes(spec: WorkflowSpec, previous: StateNode[] = []): Stat
   const before = new Map(previous.map((node) => [node.id, node]));
   const missing = spec.states.some((s) => !spec.layout?.[s.id] && !before.has(s.id));
   const fallback = missing ? tidyLayout(spec) : {};
-  return spec.states.map((state) => {
+  return spec.states.map((state, order) => {
     const old = before.get(state.id);
     return {
       ...old,
       id: state.id,
       type: 'state',
       position: spec.layout?.[state.id] ?? old?.position ?? fallback[state.id] ?? { x: 0, y: 0 },
-      data: { state, initial: state.id === spec.initial_state },
+      data: { state, initial: state.id === spec.initial_state, order },
     };
   });
 }

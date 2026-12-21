@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from blueprint.cli import app
@@ -99,3 +100,9 @@ def test_schema_is_valid_json() -> None:
     schema = json.loads(runner.invoke(app, ["schema"]).output)
     assert schema["title"] == "WorkflowSpec"
     assert "initial_state" in schema["required"]
+
+
+def test_db_migrate_needs_a_database_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("BLUEPRINT_DATABASE_URL", raising=False)
+    result = CliRunner().invoke(app, ["db", "migrate"])
+    assert result.exit_code == 2

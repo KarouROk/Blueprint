@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     workspace: Path = Path("specs")
     """Folder holding the specification files."""
 
+    data_dir: Path = Path(".blueprint")
+    """Folder for data that is not a specification, such as waitlist sign-ups."""
+
+    landing: bool = True
+    """Serve the product page at '/'. Set to false to open the app there instead."""
+
     cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     """Browser origins allowed to call the API (the Next.js dev server by default)."""
 
@@ -38,6 +44,39 @@ class Settings(BaseSettings):
 
     llm_max_attempts: int = 3
     """How many draft/repair rounds the assistant may use."""
+
+    # --- Hosted mode (Supabase) -------------------------------------------------
+
+    database_url: SecretStr | None = None
+    """Postgres connection string. On Supabase, use the pooler URL (port 6543)."""
+
+    supabase_url: str | None = None
+    """Project URL, e.g. https://abcd.supabase.co. Required with a database."""
+
+    supabase_publishable_key: str | None = None
+    """The public (anon or publishable) key the browser uses to sign in. Not a secret."""
+
+    supabase_jwt_secret: SecretStr | None = None
+    """Legacy shared JWT secret. Leave unset to verify tokens with the project's public keys."""
+
+    public_url: str = "http://127.0.0.1:8000"
+    """Where users reach this server; used in invitation and checkout links."""
+
+    # --- Billing (Stripe) ----------------------------------------------------------
+
+    stripe_secret_key: SecretStr | None = None
+    """Secret API key. Billing, and the free plan's limits, apply only when all three
+    Stripe settings are set; a hosted server without them has no limits."""
+
+    stripe_webhook_secret: SecretStr | None = None
+    """Signing secret of the webhook endpoint (whsec_...)."""
+
+    stripe_price_team: str | None = None
+    """Recurring per-seat price of the Team plan (price_...)."""
+
+    @property
+    def hosted(self) -> bool:
+        return self.database_url is not None
 
     def resolved_ui_dir(self) -> Path | None:
         candidate = self.ui_dir or Path("frontend/out")

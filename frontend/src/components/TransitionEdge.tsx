@@ -9,6 +9,10 @@ import {
   type TransitionEdge as TransitionEdgeType,
 } from '@/lib/graph';
 
+function reducedMotion(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 function boxOf(node: InternalNode): Box {
   return {
     ...node.internals.positionAbsolute,
@@ -31,7 +35,10 @@ export function TransitionEdge({ id, source, target, data, selected }: EdgeProps
 
   const severity = worstSeverity(view.issues.get(id) ?? []);
   const simulation = view.simulation;
-  const state = selected
+  const change = view.diff?.transitions.get(id);
+  const state = change
+    ? change
+    : selected
     ? 'selected'
     : simulation?.last === id
       ? 'active'
@@ -57,6 +64,12 @@ export function TransitionEdge({ id, source, target, data, selected }: EdgeProps
   return (
     <>
       <BaseEdge id={id} path={geometry.path} className={classes} markerEnd={`url(#arrow-${state})`} interactionWidth={18} />
+      {state === 'active' && !reducedMotion() && (
+        // key restarts the token whenever the simulation takes a new step.
+        <circle key={simulation?.current} r={4.5} className="sim-token">
+          <animateMotion dur="1.1s" repeatCount="indefinite" path={geometry.path} keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines="0.45 0 0.25 1" />
+        </circle>
+      )}
       <EdgeLabelRenderer>
         <button
           type="button"
