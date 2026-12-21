@@ -989,8 +989,8 @@ input[type='checkbox'] {
   position: relative;
   display: flex;
   flex-shrink: 0;
-  gap: 4px;
-  padding: 0 14px;
+  gap: 0;
+  padding: 0 10px;
   overflow-x: auto;
   border-bottom: 1px solid var(--rule);
 }
@@ -1034,7 +1034,7 @@ input[type='checkbox'] {
   place-items: center;
   min-width: 18px;
   height: 18px;
-  margin-left: 6px;
+  margin-left: 5px;
   padding: 0 5px;
   border-radius: 9px;
   background: color-mix(in srgb, var(--pencil) 14%, transparent);

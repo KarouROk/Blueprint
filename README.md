@@ -52,6 +52,8 @@ whether it is correct. That is the engine's job.
 
 ![Problems found in a draft specification, highlighted on the canvas](docs/images/editor-problems.png)
 
+![The workflow dashboard with the template gallery](docs/images/dashboard.png)
+
 ## Quick start
 
 You need [uv](https://docs.astral.sh/uv/) and, for the editor, Node.js 22.
