@@ -89,6 +89,8 @@ export const api = {
       requirements,
       base_spec: baseSpec,
     }),
+  joinWaitlist: (signup: { email: string; company?: string; role?: string; use_case?: string; website?: string }) =>
+    request<{ ok: boolean }>('POST', '/waitlist', signup),
   generateStream: (
     requirements: string,
     baseSpec: WorkflowSpec | null,

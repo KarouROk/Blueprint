@@ -40,6 +40,7 @@ from blueprint.templates import (
     get_template,
     list_templates,
 )
+from blueprint.waitlist import WaitlistSignup, WaitlistStore, entry_from
 from blueprint.workspace import (
     InvalidSpecIdError,
     SpecNotFoundError,
@@ -239,3 +240,16 @@ def assistant_generate_stream(body: GenerateRequest, request: Request) -> Stream
             yield json.dumps({"type": "error", "detail": str(error)}) + "\n"
 
     return StreamingResponse(lines(), media_type="application/x-ndjson")
+
+
+@router.post("/waitlist", status_code=status.HTTP_201_CREATED)
+def join_waitlist(signup: WaitlistSignup, request: Request) -> dict[str, bool]:
+    """Join the waitlist for the hosted version. The answer is the same whether or not
+    the address was already on the list, so it cannot be used to probe for members."""
+    client = request.client.host if request.client else "unknown"
+    if not request.app.state.signup_limit.allow(client):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many sign-ups. Try again soon.")
+    if not signup.website:  # the hidden field is only ever filled by bots
+        store: WaitlistStore = request.app.state.waitlist
+        store.add(entry_from(signup))
+    return {"ok": True}

@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     workspace: Path = Path("specs")
     """Folder holding the specification files."""
 
+    data_dir: Path = Path(".blueprint")
+    """Folder for data that is not a specification, such as waitlist sign-ups."""
+
+    landing: bool = True
+    """Serve the product page at '/'. Set to false to open the app there instead."""
+
     cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     """Browser origins allowed to call the API (the Next.js dev server by default)."""
 

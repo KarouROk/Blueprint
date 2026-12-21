@@ -359,3 +359,33 @@ def _print_report(path: Path, report: ValidationReport) -> None:
         style = _STYLES[issue.severity]
         table.add_row(f"[{style}]{issue.severity}[/{style}]", issue.code, issue.path, message)
     console.print(table)
+
+
+@app.command("waitlist")
+def waitlist_command(
+    as_csv: Annotated[
+        bool, typer.Option("--csv", help="Print CSV, e.g. for a spreadsheet.")
+    ] = False,
+) -> None:
+    """List the people who joined the waitlist from the landing page."""
+    import csv
+    import sys
+
+    from blueprint.settings import Settings
+    from blueprint.waitlist import FileWaitlist, to_csv_rows
+
+    entries = FileWaitlist(Settings().data_dir / "waitlist.jsonl").entries()
+    if as_csv:
+        csv.writer(sys.stdout).writerows(to_csv_rows(entries))
+        return
+    table = Table("joined", "email", "company", "role", "first workflow")
+    for entry in entries:
+        table.add_row(
+            entry.created_at.date().isoformat(),
+            entry.email,
+            entry.company,
+            entry.role,
+            entry.use_case[:60],
+        )
+    console.print(table)
+    console.print(f"{len(entries)} sign-up(s)")

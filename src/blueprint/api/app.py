@@ -10,13 +10,14 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from blueprint import __version__
 from blueprint.api.routes import router
 from blueprint.assistant import ChatModel, model_from_settings
 from blueprint.settings import Settings
+from blueprint.waitlist import FileWaitlist, RateLimiter
 from blueprint.workspace import Workspace
 
 _API_PREFIXES = ("/api", "/docs", "/redoc", "/openapi.json")
@@ -58,6 +59,8 @@ def create_app(settings: Settings | None = None, chat_model: ChatModel | None = 
     app.state.settings = settings
     app.state.workspace = Workspace(settings.workspace)
     app.state.chat_model = chat_model or model_from_settings(settings)
+    app.state.waitlist = FileWaitlist(settings.data_dir / "waitlist.jsonl")
+    app.state.signup_limit = RateLimiter(limit=5, window=60)
     ui_dir = settings.resolved_ui_dir()
     policy = content_security_policy(ui_dir)
 
@@ -86,6 +89,12 @@ def create_app(settings: Settings | None = None, chat_model: ChatModel | None = 
         return response
 
     app.include_router(router, prefix="/api")
+
+    if ui_dir is not None and not settings.landing:
+
+        @app.get("/", include_in_schema=False)
+        def open_app() -> RedirectResponse:
+            return RedirectResponse("/app/")
 
     if ui_dir is not None:
         app.mount("/", StaticFiles(directory=ui_dir, html=True), name="ui")

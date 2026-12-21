@@ -1,15 +1,12 @@
-'use client';
+import type { Metadata } from 'next';
+import { Landing } from '@/components/Landing';
 
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+export const metadata: Metadata = {
+  title: 'Blueprint: workflow specifications your coding agents can check',
+  description:
+    'Turn business rules into a checked specification. Blueprint validates and simulates workflows, writes the test scenarios and serves them to AI agents over MCP.',
+};
 
 export default function Home() {
-  const router = useRouter();
-  useEffect(() => router.replace('/app/'), [router]);
-  return (
-    <p className="redirect">
-      <Link href="/app/">Open your workflows</Link>
-    </p>
-  );
+  return <Landing />;
 }
