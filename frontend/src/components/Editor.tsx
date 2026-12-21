@@ -1,7 +1,8 @@
 'use client';
 
 import { ReactFlowProvider } from '@xyflow/react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useFeedback } from '@/components/Feedback';
 import { api } from '@/lib/api';
 import { Canvas, type Selection } from '@/components/Canvas';
 import { Summary } from '@/components/Summary';
@@ -18,7 +19,6 @@ import { createSpec } from '@/lib/spec';
 import type { SpecSummary, WorkflowSpec } from '@/lib/types';
 
 type Tab = 'inspect' | 'problems' | 'simulate' | 'assistant' | 'export';
-type Message = { text: string; tone: 'info' | 'error' } | null;
 
 const LAST_SPEC_KEY = 'blueprint:last-spec';
 
@@ -29,17 +29,17 @@ export function Editor() {
   const [savedJson, setSavedJson] = useState('');
   const [selection, setSelection] = useState<Selection>(null);
   const [tab, setTab] = useState<Tab>('inspect');
-  const [message, setMessage] = useState<Message>(null);
   const [canvasKey, setCanvasKey] = useState(0);
   const report = useValidation(spec);
   const simulation = useSimulation(spec, tab === 'simulate');
   const { reset: resetSimulation, replay } = simulation;
   const dirty = useMemo(() => spec !== null && JSON.stringify(spec) !== savedJson, [spec, savedJson]);
 
-  const flash = useCallback((text: string, tone: 'info' | 'error' = 'info') => {
-    setMessage({ text, tone });
-    window.setTimeout(() => setMessage((current) => (current?.text === text ? null : current)), 4000);
-  }, []);
+  const { toast, confirm } = useFeedback();
+  const flash = useCallback(
+    (text: string, tone: 'info' | 'error' = 'info') => toast(text, { tone }),
+    [toast],
+  );
 
   const show = useCallback(
     (next: WorkflowSpec, saved: boolean) => {
@@ -82,7 +82,14 @@ export function Editor() {
       });
   }, [open, show, flash]);
 
-  const confirmDiscard = () => !dirty || window.confirm('Discard unsaved changes?');
+  const confirmDiscard = async () =>
+    !dirty ||
+    (await confirm({
+      title: 'Discard unsaved changes?',
+      body: 'Your edits to this workflow have not been saved.',
+      confirm: 'Discard changes',
+      danger: true,
+    }));
 
   const save = useCallback(async () => {
     if (!spec || !dirty) return;
@@ -98,22 +105,43 @@ export function Editor() {
   }, [spec, dirty, flash]);
 
   const remove = async () => {
-    if (!spec || !window.confirm(`Delete ${spec.id}.json? This cannot be undone.`)) return;
+    if (!spec) return;
+    const ok = await confirm({
+      title: `Delete ${spec.name || spec.id}?`,
+      body: `${spec.id}.json will be removed from the workspace. You can undo this right after.`,
+      confirm: 'Delete workflow',
+      danger: true,
+    });
+    if (!ok) return;
+    const deleted = spec;
     try {
-      await api.deleteSpec(spec.id);
+      await api.deleteSpec(deleted.id);
       const list = await api.listSpecs();
       setSpecs(list);
       const next = list.find((s) => s.readable);
       if (next) await open(next.id);
       else show(createSpec('My workflow'), false);
-      flash(`Deleted ${spec.id}.json`);
+      toast(`Deleted ${deleted.id}.json`, {
+        action: {
+          label: 'Undo',
+          run: () =>
+            void api
+              .saveSpec(deleted)
+              .then(async () => {
+                setSpecs(await api.listSpecs());
+                await open(deleted.id);
+                toast(`Restored ${deleted.id}.json`);
+              })
+              .catch((error: Error) => flash(error.message, 'error')),
+        },
+      });
     } catch (error) {
       flash((error as Error).message, 'error');
     }
   };
 
-  const createNew = () => {
-    if (!confirmDiscard()) return;
+  const createNew = async () => {
+    if (!(await confirmDiscard())) return;
     show(createSpec('New workflow', specs.map((s) => s.id)), false);
     setTab('inspect');
     flash('Name the workflow, add states, then save.');
@@ -168,11 +196,19 @@ export function Editor() {
   const problems = report ? report.errors + report.warnings : 0;
   const tabs: { id: Tab; label: string }[] = [
     { id: 'inspect', label: 'Inspect' },
-    { id: 'problems', label: problems ? `Problems (${problems})` : 'Problems' },
+    { id: 'problems', label: 'Problems' },
     { id: 'simulate', label: 'Simulate' },
     { id: 'assistant', label: 'Assistant' },
     { id: 'export', label: 'Export' },
   ];
+
+  // The sliding underline follows the active tab (and its width, which changes with the problem count).
+  const tabsRef = useRef<HTMLElement>(null);
+  const [indicator, setIndicator] = useState<{ width: number; transform: string }>({ width: 0, transform: 'none' });
+  useLayoutEffect(() => {
+    const button = tabsRef.current?.querySelector<HTMLElement>(`[data-tab="${tab}"]`);
+    if (button) setIndicator({ width: button.offsetWidth, transform: `translateX(${button.offsetLeft}px)` });
+  }, [tab, problems]);
 
   return (
     <div className="app">
@@ -182,9 +218,8 @@ export function Editor() {
         dirty={dirty}
         canUndo={history.canUndo}
         canRedo={history.canRedo}
-        message={message}
-        onOpen={(id) => confirmDiscard() && void open(id)}
-        onNew={createNew}
+        onOpen={(id) => void confirmDiscard().then((ok) => (ok ? open(id) : undefined))}
+        onNew={() => void createNew()}
         onSave={() => void save()}
         onDelete={() => void remove()}
         onUndo={undo}
@@ -209,12 +244,13 @@ export function Editor() {
         )}
 
         <aside className="sidebar" aria-label="Details">
-          <nav className="tabs" role="tablist">
+          <nav className="tabs" role="tablist" ref={tabsRef}>
             {tabs.map(({ id, label }) => (
               <button
                 key={id}
                 type="button"
                 role="tab"
+                data-tab={id}
                 aria-selected={tab === id}
                 className={tab === id ? 'is-active' : undefined}
                 onClick={() => {
@@ -224,10 +260,15 @@ export function Editor() {
                 }}
               >
                 {label}
+                {id === 'problems' && problems > 0 && (
+                  <span className={`tab-count${report?.errors ? '' : ' is-warning'}`}>{problems}</span>
+                )}
               </button>
             ))}
+            <span className="tab-indicator" style={indicator} aria-hidden="true" />
           </nav>
           <div className="panel" role="tabpanel">
+            <div className="panel-body" key={tab}>
             {spec && tab === 'inspect' && (
               <Inspector
                 spec={spec}
@@ -267,6 +308,7 @@ export function Editor() {
                 }}
               />
             )}
+            </div>
           </div>
         </aside>
       </main>

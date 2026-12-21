@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Handle, Position, useConnection, type NodeProps } from '@xyflow/react';
 import { worstSeverity, useEditorView } from '@/lib/editorContext';
 import type { StateNode as StateNodeType } from '@/lib/graph';
@@ -26,7 +27,10 @@ export function StateNode({ id, data, selected }: NodeProps<StateNodeType>) {
     .join(' ');
 
   return (
-    <div className={classes} title={issues.map((issue) => issue.message).join('\n') || data.state.id}>
+    <div
+      className={classes}
+      style={{ '--order': Math.min(data.order ?? 0, 20) } as CSSProperties}
+      title={issues.map((issue) => issue.message).join('\n') || data.state.id}>
       {data.initial && <span className="initial-marker" aria-label="Initial state" />}
       <div className="state-name">{displayName(data.state)}</div>
       {severity && (

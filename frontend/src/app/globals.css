@@ -1,81 +1,83 @@
 /*
- * Blueprint editor: royal blue and white.
- * The panels are white paper with royal blue ink; the canvas is a royal blue
- * drafting sheet with white ink, like a blueprint. The dark theme turns the
- * panels into deep navy and leaves the canvas as it is.
+ * Blueprint editor: graphite on drafting vellum.
+ * Panels are plain paper; the canvas is a cool, faintly gridded drafting
+ * sheet drawn in graphite. Cobalt is the one accent: it marks what you
+ * selected and where you are. Green, amber and red only ever mean
+ * "valid", "warning" and "error".
  */
 
 :root {
   color-scheme: light;
 
-  /* Panels: white paper, royal blue ink. */
   --paper: #ffffff;
   --paper-deep: #ffffff;
-  --well: #f3f6fd;
-  --ink: #1c3fa8;
-  --ink-soft: rgba(28, 63, 168, 0.8);
-  --ink-dim: rgba(28, 63, 168, 0.64);
-  --ink-faint: rgba(28, 63, 168, 0.34);
-  --rule: rgba(28, 63, 168, 0.14);
-  --rule-strong: rgba(28, 63, 168, 0.28);
-  --highlight: #2858d4;
-  --go: #0e8a5c;
-  --pencil: #cc3326;
-  --amber: #a86b00;
+  --well: #f2f3f6;
+  --ink: #1b1f27;
+  --ink-soft: #464c59;
+  --ink-dim: #6b7280;
+  --ink-faint: #a3a8b3;
+  --rule: #e6e8ec;
+  --rule-strong: #d3d6dd;
+  --highlight: #2f4bdb;
+  --go: #0d8459;
+  --pencil: #d03a2c;
+  --amber: #a5640a;
   --on-ink: #ffffff;
-  --ink-strong: #14307f;
-  --hover: rgba(28, 63, 168, 0.07);
+  --ink-strong: #000000;
+  --hover: rgba(27, 31, 39, 0.05);
+  --shadow: 0 1px 2px rgba(17, 24, 39, 0.06), 0 8px 24px rgba(17, 24, 39, 0.08);
+  --shadow-lift: 0 2px 4px rgba(17, 24, 39, 0.06), 0 18px 48px rgba(17, 24, 39, 0.14);
 
-  --font-ui: 'Roboto', system-ui, sans-serif;
-  --font-display: 'Roboto', system-ui, sans-serif;
-  --font-code: 'Roboto Mono', ui-monospace, monospace;
+  --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-display: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-code: 'IBM Plex Mono', ui-monospace, monospace;
+
+  /* Motion: quick and decisive, never bouncy. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --fast: 140ms;
+  --medium: 240ms;
+  --slow: 420ms;
 }
 
-/* Dark panels: deep navy with pale blue ink. */
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --paper: #101b3d;
-  --paper-deep: #0b1431;
-  --well: #16244f;
-  --ink: #dfe7ff;
-  --ink-soft: rgba(223, 231, 255, 0.8);
-  --ink-dim: rgba(223, 231, 255, 0.62);
-  --ink-faint: rgba(223, 231, 255, 0.34);
-  --rule: rgba(223, 231, 255, 0.12);
-  --rule-strong: rgba(223, 231, 255, 0.26);
-  --highlight: #7da2ff;
-  --go: #5fd9a5;
-  --pencil: #ff8a7d;
-  --amber: #f5c451;
-  --on-ink: #0b1431;
+  --paper: #16181d;
+  --paper-deep: #121418;
+  --well: #1e2128;
+  --ink: #e8eaef;
+  --ink-soft: #b8bcc7;
+  --ink-dim: #8c919d;
+  --ink-faint: #5b606b;
+  --rule: #262930;
+  --rule-strong: #353943;
+  --highlight: #8b9dff;
+  --go: #4fd39b;
+  --pencil: #ff7b6e;
+  --amber: #f0b54a;
+  --on-ink: #121418;
   --ink-strong: #ffffff;
-  --hover: rgba(223, 231, 255, 0.07);
+  --hover: rgba(232, 234, 239, 0.06);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.4), 0 18px 48px rgba(0, 0, 0, 0.5);
 }
 
-/* The canvas: a royal blue sheet drawn in white. */
+/* The canvas: a drafting sheet, one step cooler than the panels. */
 .canvas {
-  color-scheme: dark;
+  --sheet: #f4f5f8;
+  --grid-line: rgba(47, 75, 219, 0.06);
+  --grid-cross: rgba(27, 31, 39, 0.16);
+  --node: #ffffff;
+  --edge: #7d8391;
+}
 
-  --paper: #2858d4;
-  --paper-deep: #1d46b4;
-  --well: #173b9c;
-  --ink: #ffffff;
-  --ink-soft: rgba(255, 255, 255, 0.8);
-  --ink-dim: rgba(255, 255, 255, 0.66);
-  --ink-faint: rgba(255, 255, 255, 0.4);
-  --rule: rgba(255, 255, 255, 0.18);
-  --rule-strong: rgba(255, 255, 255, 0.32);
-  --grid-dot: rgba(255, 255, 255, 0.26);
-  --node: #1f4bc2;
-  --shadow: 0 1px 2px rgba(6, 22, 80, 0.25), 0 8px 24px rgba(6, 22, 80, 0.28);
-  --highlight: #b3e4ff;
-  --go: #8ff5c8;
-  --pencil: #ffa197;
-  --amber: #ffd86b;
-  --on-ink: #1d46b4;
-  --ink-strong: #ffffff;
-  --hover: rgba(255, 255, 255, 0.12);
+:root[data-theme='dark'] .canvas {
+  --sheet: #0f1114;
+  --grid-line: rgba(139, 157, 255, 0.05);
+  --grid-cross: rgba(232, 234, 239, 0.14);
+  --node: #1b1e24;
+  --edge: #8b91a0;
 }
 
 /* ------------------------------------------------------------------ base */
@@ -129,11 +131,16 @@ code {
   transition:
     background-color 140ms ease,
     border-color 140ms ease,
-    color 140ms ease;
+    color 140ms ease,
+    transform 90ms ease;
 }
 
 :where(button:hover:not(:disabled)) {
   background: var(--hover);
+}
+
+:where(button:active:not(:disabled)) {
+  transform: translateY(0.5px) scale(0.98);
 }
 
 :where(button:disabled) {
@@ -303,11 +310,11 @@ input[type='checkbox'] {
   position: relative;
   min-width: 0;
   min-height: 0;
-  background: var(--paper);
+  overflow: hidden;
+  background-color: var(--sheet);
   color: var(--ink);
 }
 
-/* Keep React Flow's own background off so the sheet stays royal blue in both themes. */
 .canvas .react-flow {
   --xy-background-color: transparent;
   background: transparent;
@@ -351,7 +358,7 @@ input[type='checkbox'] {
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 700 19px/1 var(--font-display);
+  font: 600 18px/1 var(--font-display);
   letter-spacing: -0.01em;
 }
 
@@ -383,16 +390,8 @@ input[type='checkbox'] {
   background-color: var(--hover);
 }
 
-.toolbar-message {
+.toolbar-spacer {
   flex: 1;
-  margin: 0;
-  color: var(--ink-soft);
-  font-size: 13px;
-  text-align: right;
-}
-
-.toolbar-message.is-error {
-  color: var(--pencil);
 }
 
 .toolbar-actions {
@@ -549,8 +548,9 @@ input[type='checkbox'] {
 /* ---------------------------------------------------------------- states */
 
 .state-node {
-  --outline: rgba(255, 255, 255, 0.9);
+  --outline: var(--rule-strong);
   --glow: transparent;
+  --accent: transparent;
   position: relative;
   display: flex;
   align-items: center;
@@ -558,39 +558,60 @@ input[type='checkbox'] {
   width: 176px;
   min-height: 46px;
   padding: 8px 16px;
-  border: 1.5px solid var(--outline);
-  border-radius: 23px;
+  border: 1px solid var(--outline);
+  border-radius: 12px;
   background: var(--node);
   box-shadow:
     0 0 0 4px var(--glow),
-    0 2px 8px rgba(6, 22, 80, 0.3);
+    0 1px 2px rgba(17, 24, 39, 0.06),
+    0 4px 12px rgba(17, 24, 39, 0.05);
   text-align: center;
+  animation: node-in var(--slow) var(--ease-out) both;
+  animation-delay: calc(var(--order, 0) * 28ms);
   transition:
-    opacity 160ms ease,
-    border-color 160ms ease,
-    background-color 160ms ease,
-    box-shadow 160ms ease;
+    opacity var(--medium) ease,
+    border-color var(--fast) ease,
+    background-color var(--medium) ease,
+    box-shadow var(--medium) var(--ease-out),
+    transform var(--fast) var(--ease-out);
+}
+
+/* States settle onto the sheet when a workflow opens or a state is added. */
+@keyframes node-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
 }
 
 .react-flow__node:hover .state-node {
-  background: color-mix(in srgb, #ffffff 6%, var(--node));
+  border-color: var(--ink-faint);
+  transform: translateY(-1px);
+}
+
+.react-flow__node.dragging .state-node {
+  box-shadow: var(--shadow-lift);
+  transform: scale(1.02);
 }
 
 /* UML: a double outline marks a final state. */
 .state-node.is-terminal {
   box-shadow:
-    0 0 0 3px var(--paper),
-    0 0 0 4.5px var(--outline),
-    0 0 0 9px var(--glow),
-    0 2px 8px rgba(6, 22, 80, 0.3);
+    0 0 0 3px var(--node),
+    0 0 0 4px var(--outline),
+    0 0 0 8px var(--glow),
+    0 4px 12px rgba(17, 24, 39, 0.06);
 }
 
+/* Problems show as a coloured edge on the left, like a margin mark. */
 .state-node.has-warning {
-  --outline: var(--amber);
+  --outline: color-mix(in srgb, var(--amber) 70%, transparent);
+  --accent: var(--amber);
 }
 
 .state-node.has-error {
-  --outline: var(--pencil);
+  --outline: color-mix(in srgb, var(--pencil) 70%, transparent);
+  --accent: var(--pencil);
 }
 
 .state-node.is-unreachable {
@@ -598,37 +619,71 @@ input[type='checkbox'] {
 }
 
 .state-node.is-visited {
-  background: color-mix(in srgb, var(--go) 12%, var(--node));
+  background: color-mix(in srgb, var(--go) 6%, var(--node));
 }
 
 .state-node.is-current {
   --outline: var(--go);
-  --glow: color-mix(in srgb, var(--go) 22%, transparent);
-  background: color-mix(in srgb, var(--go) 24%, var(--node));
+  --glow: color-mix(in srgb, var(--go) 18%, transparent);
+  background: color-mix(in srgb, var(--go) 10%, var(--node));
 }
 
 .state-node.is-selected {
   --outline: var(--highlight);
-  --glow: color-mix(in srgb, var(--highlight) 26%, transparent);
+  --glow: color-mix(in srgb, var(--highlight) 18%, transparent);
 }
 
 .state-node.is-dimmed {
-  opacity: 0.3;
+  opacity: 0.35;
 }
 
-/* The simulation arriving in a state. */
+/* Preview of an assistant draft: what it adds, removes and changes. */
+.state-node.is-added {
+  --outline: var(--go);
+  --glow: color-mix(in srgb, var(--go) 16%, transparent);
+  background: color-mix(in srgb, var(--go) 8%, var(--node));
+}
+
+.state-node.is-removed {
+  --outline: var(--pencil);
+  border-style: dashed;
+  background: color-mix(in srgb, var(--pencil) 6%, var(--node));
+  opacity: 0.75;
+}
+
+.state-node.is-removed .state-name {
+  text-decoration: line-through;
+}
+
+.state-node.is-changed {
+  --outline: var(--amber);
+  --glow: color-mix(in srgb, var(--amber) 16%, transparent);
+}
+
+.diff-badge {
+  position: absolute;
+  top: -9px;
+  left: 10px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--outline);
+  color: var(--on-ink);
+  font: 600 10.5px/17px var(--font-ui);
+}
+
+/* The simulation arriving in a state: one ring that spreads and fades. */
 .state-node.is-current::after {
   content: '';
   position: absolute;
-  inset: -1.5px;
+  inset: -1px;
   border-radius: inherit;
   pointer-events: none;
-  animation: arrive 700ms ease-out both;
+  animation: arrive 800ms var(--ease-out) both;
 }
 
 @keyframes arrive {
   from {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--go) 60%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--go) 55%, transparent);
   }
   to {
     box-shadow: 0 0 0 18px color-mix(in srgb, var(--go) 0%, transparent);
@@ -657,10 +712,10 @@ input[type='checkbox'] {
 .initial-marker::before {
   content: '';
   position: absolute;
-  top: 4.25px;
+  top: 4.5px;
   left: 10px;
   width: 18px;
-  height: 1.5px;
+  height: 1px;
   background: var(--ink);
 }
 
@@ -682,9 +737,21 @@ input[type='checkbox'] {
   height: 18px;
   padding: 0 5px;
   border-radius: 9px;
-  color: #12235c;
-  font: 700 11px/18px var(--font-ui);
+  color: #ffffff;
+  font: 600 11px/18px var(--font-ui);
   text-align: center;
+  animation: pop var(--medium) var(--ease-out) both;
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
+:root[data-theme='dark'] .issue-count {
+  color: #121418;
 }
 
 .issue-count.is-error {
@@ -698,7 +765,7 @@ input[type='checkbox'] {
 .react-flow__node:focus-visible {
   outline: 2px solid var(--highlight);
   outline-offset: 5px;
-  border-radius: 28px;
+  border-radius: 16px;
 }
 
 /* Drag from the dot to another state to draw a transition. */
@@ -707,14 +774,15 @@ input[type='checkbox'] {
   height: 12px;
   min-width: 0;
   min-height: 0;
-  border: 1.5px solid var(--ink);
+  border: 1.5px solid var(--highlight);
   border-radius: 50%;
-  background: var(--paper);
+  background: var(--node);
   opacity: 0;
   cursor: crosshair;
   transition:
-    opacity 120ms ease,
-    background-color 120ms ease;
+    opacity var(--fast) ease,
+    background-color var(--fast) ease,
+    transform var(--fast) var(--ease-out);
 }
 
 .react-flow__node:hover .connect-dot,
@@ -724,11 +792,12 @@ input[type='checkbox'] {
 
 .state-node .connect-dot:hover {
   background: var(--highlight);
+  transform: translateY(-50%) scale(1.25);
 }
 
 /* While a transition is being drawn, the whole state accepts the drop. */
 .state-node .drop-zone {
-  inset: -1.5px;
+  inset: -1px;
   width: auto;
   height: auto;
   min-width: 0;
@@ -753,26 +822,31 @@ input[type='checkbox'] {
   stroke: var(--highlight);
   stroke-width: 1.5px;
   stroke-dasharray: 5 4;
+  animation: flow 700ms linear infinite;
 }
 
 /* ----------------------------------------------------------- transitions */
 
 .react-flow__edge-path.transition {
   fill: none;
-  stroke: rgba(255, 255, 255, 0.82);
-  stroke-width: 1.5px;
+  stroke: var(--edge);
+  stroke-width: 1.25px;
   stroke-linecap: round;
   transition:
-    opacity 160ms ease,
-    stroke 160ms ease,
-    stroke-width 160ms ease;
+    opacity var(--medium) ease,
+    stroke var(--fast) ease,
+    stroke-width var(--fast) ease;
 }
 
 .react-flow__edge:hover .react-flow__edge-path.transition,
 .react-flow__edge-path.transition.is-taken,
 .react-flow__edge-path.transition.is-focused {
   stroke: var(--ink);
-  stroke-width: 2.25px;
+  stroke-width: 1.75px;
+}
+
+.react-flow__edge-path.transition.is-taken {
+  stroke: color-mix(in srgb, var(--go) 70%, var(--ink));
 }
 
 .react-flow__edge-path.transition.is-error {
@@ -782,46 +856,77 @@ input[type='checkbox'] {
 
 .react-flow__edge-path.transition.is-selected {
   stroke: var(--highlight);
-  stroke-width: 2.5px;
+  stroke-width: 2px;
+}
+
+.react-flow__edge-path.transition.is-added {
+  stroke: var(--go);
+  stroke-width: 2px;
+}
+
+.react-flow__edge-path.transition.is-removed {
+  stroke: var(--pencil);
+  stroke-dasharray: 4 4;
+}
+
+.react-flow__edge-path.transition.is-changed {
+  stroke: var(--amber);
+  stroke-width: 2px;
 }
 
 /* The last transition the simulation took flows towards its target. */
 .react-flow__edge-path.transition.is-active {
   stroke: var(--go);
-  stroke-width: 2.5px;
-  stroke-dasharray: 8 6;
+  stroke-width: 2px;
+  stroke-dasharray: 6 6;
   animation: flow 900ms linear infinite;
 }
 
 @keyframes flow {
   to {
-    stroke-dashoffset: -14;
+    stroke-dashoffset: -12;
   }
 }
 
-.react-flow__edge-path.transition.is-dimmed {
-  opacity: 0.12;
+/* A token travels along the transition the simulation just took. */
+.sim-token {
+  fill: var(--go);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--go) 70%, transparent));
 }
 
+.react-flow__edge-path.transition.is-dimmed {
+  opacity: 0.15;
+}
+
+/* Labels sit on a chip of sheet colour so lines never run through the text. */
 .transition-label {
   position: absolute;
   display: flex;
   flex-direction: column;
   align-items: center;
   height: auto;
-  max-width: 220px;
-  padding: 3px 9px 4px;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  background: var(--paper);
+  max-width: 230px;
+  padding: 2px 8px 3px;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  background: var(--node);
   color: var(--ink);
   font: 500 12px/1.35 var(--font-ui);
   text-align: center;
   pointer-events: all;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.05);
+  animation: label-in var(--slow) var(--ease-out) both;
   transition:
-    opacity 160ms ease,
-    border-color 160ms ease,
-    background-color 160ms ease;
+    opacity var(--medium) ease,
+    border-color var(--fast) ease,
+    color var(--fast) ease,
+    background-color var(--fast) ease;
+}
+
+@keyframes label-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .transition-event {
@@ -830,15 +935,16 @@ input[type='checkbox'] {
 
 .transition-label:hover:not(:disabled) {
   border-color: var(--rule-strong);
-  background: var(--paper-deep);
+  background: var(--node);
 }
 
 .transition-guard {
-  color: var(--ink-dim);
-  font: 400 10.5px/1.4 var(--font-code);
+  color: var(--ink-soft);
+  font: 400 11px/1.4 var(--font-code);
 }
 
 .transition-label.is-error {
+  border-color: color-mix(in srgb, var(--pencil) 40%, transparent);
   color: var(--pencil);
 }
 
@@ -852,18 +958,35 @@ input[type='checkbox'] {
   color: var(--highlight);
 }
 
+.transition-label.is-added {
+  border-color: var(--go);
+  color: var(--go);
+}
+
+.transition-label.is-removed {
+  border-color: var(--pencil);
+  color: var(--pencil);
+  text-decoration: line-through;
+}
+
+.transition-label.is-changed {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
 .transition-label.is-selected .transition-guard,
 .transition-label.is-active .transition-guard {
   color: inherit;
 }
 
 .transition-label.is-dimmed {
-  opacity: 0.15;
+  opacity: 0.2;
 }
 
 /* ------------------------------------------------------------- side panel */
 
 .tabs {
+  position: relative;
   display: flex;
   flex-shrink: 0;
   gap: 4px;
@@ -890,8 +1013,51 @@ input[type='checkbox'] {
 }
 
 .tabs button.is-active {
-  border-bottom-color: var(--highlight);
   color: var(--ink);
+}
+
+/* One underline slides to the active tab instead of each tab drawing its own. */
+.tab-indicator {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--highlight);
+  transition:
+    transform var(--medium) var(--ease-out),
+    width var(--medium) var(--ease-out);
+}
+
+.tab-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--pencil) 14%, transparent);
+  color: var(--pencil);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.tab-count.is-warning {
+  background: color-mix(in srgb, var(--amber) 16%, transparent);
+  color: var(--amber);
+}
+
+/* Switching tabs: the new panel rises into place. */
+.panel-body {
+  animation: panel-in var(--medium) var(--ease-out) both;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 
 .panel h2 {
@@ -1437,6 +1603,126 @@ button.icon-button:hover:not(:disabled) {
   tab-size: 2;
 }
 
+/* ------------------------------------------------------- toasts, dialogs */
+
+.toasts {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  z-index: 50;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 42px;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 8px 8px 8px 16px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--on-ink);
+  box-shadow: var(--shadow-lift);
+  font-size: 13.5px;
+  pointer-events: all;
+  animation: toast-in var(--slow) var(--ease-out) both;
+}
+
+.toast.is-leaving {
+  animation: toast-out var(--medium) var(--ease-in-out) both;
+}
+
+.toast.is-error {
+  background: var(--pencil);
+  color: #ffffff;
+}
+
+.toast button {
+  height: 28px;
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
+  color: inherit;
+  font-size: 13px;
+}
+
+.toast button:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.toast-text {
+  padding: 4px 0;
+}
+
+.toast:not(:has(button)) {
+  padding-right: 16px;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+dialog.dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 22px 22px 18px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow-lift);
+}
+
+dialog.dialog[open] {
+  animation: dialog-in var(--medium) var(--ease-out) both;
+}
+
+dialog.dialog::backdrop {
+  background: rgba(15, 17, 20, 0.32);
+  backdrop-filter: blur(1px);
+  animation: fade-in var(--medium) ease both;
+}
+
+dialog.dialog h2 {
+  margin: 0 0 6px;
+  font: 600 17px/1.3 var(--font-display);
+}
+
+dialog.dialog p {
+  margin: 0 0 18px;
+  color: var(--ink-soft);
+}
+
+dialog.dialog .button-row {
+  justify-content: flex-end;
+  margin: 0;
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* ------------------------------------------------------------ responsive */
 
 @media (max-width: 980px) {
@@ -1478,11 +1764,6 @@ button.icon-button:hover:not(:disabled) {
     display: none;
   }
 
-  .toolbar-message {
-    flex-basis: 100%;
-    order: 3;
-    text-align: left;
-  }
 
   .canvas-tools {
     flex-wrap: wrap;
@@ -1502,4 +1783,15 @@ button.icon-button:hover:not(:disabled) {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+button.is-danger.is-solid {
+  border-color: var(--pencil);
+  background: var(--pencil);
+  color: #ffffff;
+}
+
+button.is-danger.is-solid:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pencil) 88%, #000000);
+  color: #ffffff;
 }

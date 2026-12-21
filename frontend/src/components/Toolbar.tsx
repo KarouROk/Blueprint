@@ -7,7 +7,6 @@ interface ToolbarProps {
   dirty: boolean;
   canUndo: boolean;
   canRedo: boolean;
-  message: { text: string; tone: 'info' | 'error' } | null;
   onOpen: (id: string) => void;
   onNew: () => void;
   onSave: () => void;
@@ -17,7 +16,7 @@ interface ToolbarProps {
 }
 
 export function Toolbar(props: ToolbarProps) {
-  const { specs, currentId, dirty, message } = props;
+  const { specs, currentId, dirty } = props;
   const unsavedNew = currentId !== null && !specs.some((s) => s.id === currentId);
   return (
     <header className="toolbar">
@@ -43,9 +42,7 @@ export function Toolbar(props: ToolbarProps) {
         </select>
       </label>
 
-      <p className={`toolbar-message${message?.tone === 'error' ? ' is-error' : ''}`} role="status">
-        {message?.text}
-      </p>
+      <div className="toolbar-spacer" />
 
       <div className="toolbar-actions">
         <div className="toolbar-group">

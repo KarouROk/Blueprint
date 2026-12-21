@@ -152,7 +152,9 @@ export function Canvas({ spec, issues, simulation, selection, onSelect, onChange
           minZoom={0.2}
           proOptions={{ hideAttribution: true }}
         >
-          <Background variant={BackgroundVariant.Dots} gap={22} size={1.6} color="var(--grid-dot)" />
+          {/* A drafting grid that pans and zooms with the sheet: fine lines plus a cross every fifth square. */}
+          <Background id="grid" variant={BackgroundVariant.Lines} gap={24} lineWidth={1} color="var(--grid-line)" />
+          <Background id="marks" variant={BackgroundVariant.Cross} gap={120} size={7} lineWidth={1} color="var(--grid-cross)" />
           <Controls showInteractive={false} position="bottom-left" />
           <Panel position="top-left" className="canvas-tools">
             <button type="button" onClick={() => applyLayout(tidyLayout)}>
@@ -174,7 +176,7 @@ export function Canvas({ spec, issues, simulation, selection, onSelect, onChange
 
 /** Arrowheads for each edge state; referenced by id from the edge paths. */
 function ArrowMarkers() {
-  const colours = { ink: 'var(--ink)', selected: 'var(--highlight)', active: 'var(--go)', error: 'var(--pencil)' };
+  const colours = { ink: 'var(--edge)', selected: 'var(--highlight)', active: 'var(--go)', error: 'var(--pencil)' };
   return (
     <svg className="markers" aria-hidden="true">
       <defs>
