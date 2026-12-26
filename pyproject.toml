@@ -13,7 +13,7 @@ authors = [{ name = "Karan Yadav" }]
 requires-python = ">=3.11"
 dependencies = [
     "email-validator>=2.2",
-    "fastapi>=0.115",
+    "fastapi>=0.168.4",
     "httpx>=0.27",
     "langgraph>=1.0",
     "mcp>=2.0",
